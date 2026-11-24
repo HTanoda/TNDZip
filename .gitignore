@@ -1,0 +1,16 @@
+# build outputs
+bin/
+obj/
+dist/
+TestResults/
+*.user
+.vs/
+
+# runtime
+logs/
+
+# scratch (brainstorm mockups, SDD ledger)
+.superpowers/
+
+# local worktrees
+.worktrees/

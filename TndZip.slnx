@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/TndZip.App/TndZip.App.csproj" />
+    <Project Path="src/TndZip.Core/TndZip.Core.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/TndZip.Core.Tests/TndZip.Core.Tests.csproj" />
+  </Folder>
+</Solution>

@@ -1,0 +1,96 @@
+<Window x:Class="TndZip.App.ExtractWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="TNDZip - 展開" Width="420" SizeToContent="Height" ResizeMode="CanMinimize"
+        WindowStartupLocation="CenterScreen" Icon="Assets/app.ico" UseLayoutRounding="True"
+        PreviewKeyDown="OnPreviewKeyDown" Closing="OnClosing">
+    <Grid Margin="16,14,16,16">
+
+        <!-- Stage Probing -->
+        <StackPanel Visibility="{Binding Stage, Converter={StaticResource EnumIs}, ConverterParameter=Probing}">
+            <TextBlock Text="{Binding ArchiveName}" Style="{StaticResource WindowTitle}" TextTrimming="CharacterEllipsis" />
+            <TextBlock Text="書庫の中を調べています" Style="{StaticResource Hint}" Margin="0,6,0,0" />
+            <ProgressBar IsIndeterminate="True" Height="6" Margin="0,18,0,0" AutomationProperties.Name="調べている最中" />
+        </StackPanel>
+
+        <!-- Stage NeedPassword -->
+        <StackPanel Visibility="{Binding Stage, Converter={StaticResource EnumIs}, ConverterParameter=NeedPassword}">
+            <TextBlock Text="{Binding ArchiveName}" Style="{StaticResource WindowTitle}" TextTrimming="CharacterEllipsis" />
+            <TextBlock Text="この書庫にはパスワードがかかっています。" Style="{StaticResource Hint}" Margin="0,6,0,0" />
+            <TextBlock Text="パスワード" Style="{StaticResource SectionLabel}" />
+            <PasswordBox x:Name="PasswordInput" FontFamily="Consolas" FontSize="14" PasswordChanged="OnPasswordChanged"
+                         AutomationProperties.Name="パスワード" />
+            <TextBlock Margin="0,6,0,0" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource SystemFillColorCriticalBrush}">
+                <TextBlock.Text>
+                    <Binding Path="PasswordError" StringFormat="⚠ {0}" />
+                </TextBlock.Text>
+                <TextBlock.Style>
+                    <Style TargetType="TextBlock">
+                        <Setter Property="Visibility" Value="Visible" />
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding PasswordError}" Value="{x:Null}">
+                                <Setter Property="Visibility" Value="Collapsed" />
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </TextBlock.Style>
+            </TextBlock>
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,16,0,0">
+                <Button Content="展開" IsDefault="True" Padding="26,7" Margin="0,0,6,0" Style="{StaticResource AccentButtonStyle}"
+                        Command="{Binding SubmitPasswordCommand}" AutomationProperties.Name="展開" />
+                <Button Content="閉じる" Click="OnCloseClick" Padding="16,7" AutomationProperties.Name="閉じる" />
+            </StackPanel>
+        </StackPanel>
+
+        <!-- Stage Working -->
+        <StackPanel Visibility="{Binding Stage, Converter={StaticResource EnumIs}, ConverterParameter=Working}">
+            <TextBlock Text="{Binding ArchiveName}" Style="{StaticResource WindowTitle}" TextTrimming="CharacterEllipsis" />
+            <TextBlock Text="展開しています" Style="{StaticResource Hint}" Margin="0,6,0,0" />
+            <Grid Margin="0,18,0,0">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <ProgressBar Minimum="0" Maximum="100" Height="6" VerticalAlignment="Center" Value="{Binding ProgressPercent, Mode=OneWay}"
+                             AutomationProperties.Name="展開の進み具合" />
+                <TextBlock Grid.Column="1" Margin="12,0,0,0" MinWidth="36" TextAlignment="Right"
+                           Text="{Binding ProgressPercent, StringFormat={}{0}%}" />
+            </Grid>
+            <Button Content="取り消し" Command="{Binding CancelCommand}" HorizontalAlignment="Right" Margin="0,20,0,0"
+                    Padding="20,6" AutomationProperties.Name="展開を取り消す" />
+        </StackPanel>
+
+        <!-- Stage Done -->
+        <StackPanel Visibility="{Binding Stage, Converter={StaticResource EnumIs}, ConverterParameter=Done}">
+            <Border Style="{StaticResource BannerOk}" Padding="12,10">
+                <TextBlock TextWrapping="Wrap" LineHeight="22">
+                    <Run Text="✓ 完了:" FontWeight="SemiBold" />
+                    <Run Text="{Binding ResultMessage, Mode=OneWay}" />
+                </TextBlock>
+            </Border>
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,16,0,0">
+                <Button Content="フォルダーを開く" Command="{Binding OpenFolderCommand}" Padding="16,7" Margin="0,0,6,0"
+                        Style="{StaticResource AccentButtonStyle}" AutomationProperties.Name="フォルダーを開く" />
+                <Button Content="閉じる" Click="OnCloseClick" Padding="16,7" AutomationProperties.Name="閉じる" />
+            </StackPanel>
+        </StackPanel>
+
+        <!-- Stage Failed -->
+        <StackPanel Visibility="{Binding Stage, Converter={StaticResource EnumIs}, ConverterParameter=Failed}">
+            <TextBlock Text="{Binding ArchiveName}" Style="{StaticResource WindowTitle}" TextTrimming="CharacterEllipsis" Margin="0,0,0,10" />
+            <Border Style="{StaticResource BannerError}" Padding="12,10">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Text="⚠ 失敗:" FontWeight="SemiBold" Margin="0,0,6,0" />
+                    <TextBlock Grid.Column="1" Text="{Binding ErrorMessage}" TextWrapping="Wrap" />
+                </Grid>
+            </Border>
+            <Button Content="閉じる" Click="OnCloseClick" HorizontalAlignment="Right" Margin="0,16,0,0" Padding="16,7"
+                    AutomationProperties.Name="閉じる" />
+        </StackPanel>
+
+    </Grid>
+</Window>

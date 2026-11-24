@@ -1,0 +1,42 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <SelfContained>true</SelfContained>
+    <PublishReadyToRun>true</PublishReadyToRun>
+    <PublishTrimmed>false</PublishTrimmed>
+    <AssemblyName>TndZip</AssemblyName>
+    <RootNamespace>TndZip.App</RootNamespace>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>Assets\app.ico</ApplicationIcon>
+    <!-- Ship only the Japanese satellite resources. -->
+    <SatelliteResourceLanguages>ja;en</SatelliteResourceLanguages>
+    <!-- Own Main (Program.cs): the second launch of a multi-select must exit before any WPF type loads. -->
+    <EnableDefaultApplicationDefinition>false</EnableDefaultApplicationDefinition>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- The window icon loads the same file as a pack resource. -->
+    <Resource Include="Assets\app.ico" />
+    <!-- App.xaml is not the default ApplicationDefinition (own Main), so it is compiled as a page. -->
+    <Page Update="App.xaml" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- UseWPF removes System.IO from the implicit usings. -->
+    <Using Include="System.IO" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The MVVM source generators do not flow through the Core project reference. -->
+    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\TndZip.Core\TndZip.Core.csproj" />
+  </ItemGroup>
+
+</Project>

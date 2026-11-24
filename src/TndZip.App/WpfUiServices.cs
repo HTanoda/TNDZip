@@ -1,0 +1,96 @@
+using System.Diagnostics;
+using System.Runtime.InteropServices;
+using System.Windows;
+using System.Windows.Threading;
+using Microsoft.Win32;
+using TndZip.Core;
+using TndZip.Core.Ui;
+
+namespace TndZip.App;
+
+public sealed class WpfUiServices(Dispatcher dispatcher) : IUiServices
+{
+    // The window the user is in, so a dialog opened from the second or third window belongs to that window.
+    static Window? Owner =>
+        Application.Current?.Windows.OfType<Window>().FirstOrDefault(w => w.IsActive) ?? Application.Current?.MainWindow;
+
+    // Post, not Invoke: the callers include a background thread that the UI thread may be waiting to stop.
+    public void Post(Action action) => dispatcher.BeginInvoke(action);
+
+    public void CopySecret(string text)
+    {
+        var data = new DataObject();
+        data.SetData(DataFormats.UnicodeText, text);
+        // Keep the password out of the clipboard history, the cloud clipboard and clipboard monitors.
+        data.SetData("ExcludeClipboardContentFromMonitorProcessing", new MemoryStream());
+        data.SetData("CanIncludeInClipboardHistory", new MemoryStream(new byte[4]));
+        data.SetData("CanUploadToCloudClipboard", new MemoryStream(new byte[4]));
+        SetClipboard(() => Clipboard.SetDataObject(data, true));
+    }
+
+    public void CopyText(string text) => SetClipboard(() => Clipboard.SetDataObject(text, true));
+
+    static void SetClipboard(Action set)
+    {
+        try { set(); }
+        catch (COMException)
+        {
+            throw new UserFacingException("クリップボードにコピーできませんでした。ほかのアプリがクリップボードを使っています。少し待って、もう一度押してください。");
+        }
+    }
+
+    public string? PickSavePath(string suggestedPath)
+    {
+        var ext = Path.GetExtension(suggestedPath);
+        var dialog = new SaveFileDialog
+        {
+            FileName = Path.GetFileName(suggestedPath),
+            InitialDirectory = Path.GetDirectoryName(suggestedPath),
+            DefaultExt = ext,
+            AddExtension = true,
+            OverwritePrompt = false, // an existing name gets " (2)" when the archive is made, so nothing is overwritten
+            Filter = ext.Equals(".7z", StringComparison.OrdinalIgnoreCase) ? "7z 書庫 (*.7z)|*.7z" : "ZIP 書庫 (*.zip)|*.zip",
+        };
+        return dialog.ShowDialog(Owner) == true ? dialog.FileName : null;
+    }
+
+    public string? PickFolder(string initialFolder)
+    {
+        var dialog = new OpenFolderDialog { InitialDirectory = initialFolder, Title = "展開先のフォルダーを選んでください" };
+        return dialog.ShowDialog(Owner) == true ? dialog.FolderName : null;
+    }
+
+    public string? PickArchive()
+    {
+        var dialog = new OpenFileDialog
+        {
+            Title = "展開する書庫を選んでください",
+            Filter = "書庫|*.zip;*.7z;*.rar;*.tar;*.gz;*.tgz;*.bz2;*.xz;*.lzh;*.cab|すべてのファイル|*.*",
+        };
+        return dialog.ShowDialog(Owner) == true ? dialog.FileName : null;
+    }
+
+    public void RevealFile(string path) => StartExplorer("/select,\"" + path + "\"");
+
+    public void OpenFolder(string path) => StartExplorer("\"" + path + "\"");
+
+    // One quoted argument as a string: explorer splits "/select,a,b" at the comma, and a Windows file name cannot contain a quote.
+    static void StartExplorer(string arguments)
+    {
+        using var _ = Process.Start(new ProcessStartInfo("explorer.exe") { UseShellExecute = false, Arguments = arguments });
+    }
+
+    /// <summary>Opens the 7-Zip license with the default app: the installed copy, or the one next to 7z.exe during development.</summary>
+    public static void OpenLicense()
+    {
+        foreach (var relative in new[] { @"licenses\7-Zip-License.txt", @"7zip\License.txt" })
+        {
+            var path = Path.Combine(AppContext.BaseDirectory, relative);
+            try { File.GetAttributes(path); }
+            catch (Exception e) when (e is FileNotFoundException or DirectoryNotFoundException) { continue; }
+            Process.Start(new ProcessStartInfo(path) { UseShellExecute = true })?.Dispose();
+            return;
+        }
+        throw new UserFacingException("ライセンスのファイルが見つかりません。");
+    }
+}

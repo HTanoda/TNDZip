@@ -1,0 +1,306 @@
+using System.Collections.ObjectModel;
+using System.Diagnostics;
+using System.Globalization;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using TndZip.Core.Advice;
+using TndZip.Core.Create;
+using TndZip.Core.Logging;
+using TndZip.Core.Passwords;
+
+namespace TndZip.Core.Ui;
+
+public enum CreateStage { Input, Working, Done, Failed }
+
+public sealed record InputItem(string Path, string Name, string SizeText);
+
+public partial class CreateViewModel : ObservableObject
+{
+    const string Module = nameof(CreateViewModel);
+
+    readonly CreateJob job;
+    readonly IUiServices ui;
+    readonly IAppLog log;
+    CancellationTokenSource? cts;
+    bool outputChosen;
+    bool leftInputRaised;
+    string archivePath = "";
+    string createdPassword = "";
+    ArchivePreset createdPreset;
+    bool createdHideNames;
+
+    public CreateViewModel(CreateJob job, IUiServices ui, IAppLog log)
+    {
+        this.job = job;
+        this.ui = ui;
+        this.log = log;
+        Items.CollectionChanged += (_, _) =>
+        {
+            RefreshOutput();
+            CreateCommand.NotifyCanExecuteChanged();
+        };
+    }
+
+    public ObservableCollection<InputItem> Items { get; } = [];
+
+    /// <summary>Raised once, the first time the stage leaves Input (the caller stops collecting paths).</summary>
+    public event Action? LeftInput;
+    public event Action<string>? ExtractRequested;
+
+    /// <summary>Paths that arrived after the stage left Input (verified to exist); the app opens a new window for them.</summary>
+    public event Action<IReadOnlyList<string>>? PathsRejected;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowHideNamesOption), nameof(CanHideNames), nameof(PresetLine), nameof(PresetLineIsWarning))]
+    ArchivePreset preset = ArchivePreset.ZipAes256;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasPassword), nameof(CanHideNames), nameof(Strength),
+        nameof(PasswordError), nameof(PresetLine), nameof(PresetLineIsWarning))]
+    [NotifyCanExecuteChangedFor(nameof(CreateCommand), nameof(CopyPasswordCommand))]
+    string password = "";
+
+    [ObservableProperty] bool passwordVisible;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(PresetLine))]
+    bool hideNames;
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(CreateCommand))]
+    string outputPath = "";
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(CreateCommand), nameof(CopyPasswordCommand))]
+    CreateStage stage = CreateStage.Input;
+
+    [ObservableProperty] int progressPercent;
+    [ObservableProperty] string resultMessage = "";
+    [ObservableProperty] string resultCaution = "";
+    [ObservableProperty] string errorMessage = "";
+
+    public bool HasPassword => Password.Length > 0;
+    public bool ShowHideNamesOption => Preset == ArchivePreset.ZipAes256;
+    public bool CanHideNames => HasPassword && ShowHideNamesOption;
+    public string PresetLine => AdviceText.PresetLine(Preset, HasPassword, HideNames);
+    public bool PresetLineIsWarning => AdviceText.PresetLineIsWarning(Preset, HasPassword);
+    public PasswordStrength Strength => PasswordRules.Strength(Password);
+
+    public string? PasswordError =>
+        !PasswordRules.IsAllowed(Password) ? "半角の英数字と記号だけが使えます。"
+        : Password.Length is > 0 and < 8 ? "短いパスワードは解析されます。"
+        : null;
+
+    partial void OnPasswordChanged(string value) => DropHideNamesIfUnavailable();
+
+    partial void OnPresetChanged(ArchivePreset value)
+    {
+        DropHideNamesIfUnavailable();
+        if (outputChosen && OutputPath.Length > 0)
+            OutputPath = Path.ChangeExtension(OutputPath, PresetArgs.Extension(value));
+        else
+            RefreshOutput();
+    }
+
+    void DropHideNamesIfUnavailable()
+    {
+        if (!CanHideNames) HideNames = false;
+    }
+
+    /// <summary>Safe to call from any thread; the work runs through ui.Post and is not waited for.</summary>
+    public void AddPaths(IEnumerable<string> paths)
+    {
+        var copy = paths.ToList();
+        ui.Post(() => AddOnUiThread(copy));
+    }
+
+    void AddOnUiThread(List<string> paths)
+    {
+        var accepting = Stage == CreateStage.Input;
+        var rejected = new List<string>();
+        foreach (var p in paths)
+        {
+            try
+            {
+                var full = Path.TrimEndingDirectorySeparator(Path.GetFullPath(p));
+                if (accepting && Items.Any(i => string.Equals(i.Path, full, StringComparison.OrdinalIgnoreCase))) continue;
+                var attrs = File.GetAttributes(full);
+                if (!accepting) { rejected.Add(full); continue; }
+                var size = attrs.HasFlag(FileAttributes.Directory) ? "フォルダー" : SizeText(new FileInfo(full).Length);
+                Items.Add(new InputItem(full, System.IO.Path.GetFileName(full), size));
+            }
+            catch (Exception e) when (e is FileNotFoundException or DirectoryNotFoundException)
+            {
+                log.Info(Module, "見つからない入力を追加しませんでした: " + System.IO.Path.GetFileName(p));
+            }
+            catch (Exception e)
+            {
+                // A drop must never take the window down; the item is skipped and the reason is logged.
+                log.Error(Module, "入力を追加できませんでした: " + System.IO.Path.GetFileName(p), e);
+            }
+        }
+        if (rejected.Count > 0) RaisePathsRejected(rejected);
+    }
+
+    // Paths that arrive once Create has started are not lost: the app opens a new window for them.
+    void RaisePathsRejected(List<string> rejected)
+    {
+        var handler = PathsRejected;
+        if (handler is null)
+        {
+            log.Info(Module, $"作成中に届いたパスを受け取る先がありません: {rejected.Count} 個 ({string.Join(", ", rejected)})");
+            return;
+        }
+        try { handler(rejected); }
+        catch (Exception e) { log.Error(Module, $"作成中に届いたパスを渡せませんでした: {rejected.Count} 個 ({string.Join(", ", rejected)})", e); }
+    }
+
+    static string SizeText(long bytes) => bytes switch
+    {
+        < 1024 => bytes.ToString(CultureInfo.InvariantCulture) + " B",
+        < 1024 * 1024 => (bytes / 1024.0).ToString("0.#", CultureInfo.InvariantCulture) + " KB",
+        < 1024L * 1024 * 1024 => (bytes / 1048576.0).ToString("0.#", CultureInfo.InvariantCulture) + " MB",
+        _ => (bytes / 1073741824.0).ToString("0.#", CultureInfo.InvariantCulture) + " GB",
+    };
+
+    void RefreshOutput()
+    {
+        if (outputChosen) return;
+        if (Items.Count == 0) { OutputPath = ""; return; }
+        try
+        {
+            OutputPath = OutputNaming.MakeUnique(
+                OutputNaming.DefaultArchivePath([.. Items.Select(i => i.Path)], Preset));
+        }
+        catch (Exception e)
+        {
+            // An input that vanished or an unreachable folder: no default, so Create stays disabled.
+            log.Error(Module, "保存先の名前を決められませんでした", e);
+            OutputPath = "";
+        }
+    }
+
+    [RelayCommand]
+    void RemoveItem(InputItem item)
+    {
+        if (Stage == CreateStage.Input) Items.Remove(item);
+    }
+
+    [RelayCommand]
+    void Generate()
+    {
+        Password = PasswordRules.Generate();
+        PasswordVisible = true;
+    }
+
+    [RelayCommand]
+    void ChangeOutput()
+    {
+        var picked = ui.PickSavePath(OutputPath);
+        if (picked is null) return;
+        outputChosen = true;
+        OutputPath = picked;
+    }
+
+    bool CanCreate() =>
+        Stage == CreateStage.Input && Items.Count > 0 && OutputPath.Length > 0 && PasswordRules.IsAllowed(Password);
+
+    [RelayCommand(CanExecute = nameof(CanCreate))]
+    async Task CreateAsync()
+    {
+        var pw = Password;
+        var hide = HideNames && CanHideNames;
+        var method = Preset;
+        var inputs = Items.Select(i => i.Path).ToList();
+        var output = OutputPath;
+
+        using var source = cts = new CancellationTokenSource();
+        Stage = CreateStage.Working;
+        ProgressPercent = 0;
+        ErrorMessage = "";
+        if (!leftInputRaised)
+        {
+            leftInputRaised = true;
+            try { LeftInput?.Invoke(); }
+            catch (Exception e) { log.Error(Module, "入力の受け付けを止められませんでした", e); } // creating goes on
+        }
+
+        var watch = Stopwatch.StartNew();
+        log.Info(Module, $"作成を始めます: 方式={method} 入力={inputs.Count} 個 パスワード={(pw.Length > 0 ? "あり" : "なし")} ファイル名を隠す={hide}");
+        try
+        {
+            var progress = new ActionProgress<int>(p => ui.Post(() => { if (Stage == CreateStage.Working) ProgressPercent = p; }));
+            var result = await job.RunAsync(new CreateOptions(inputs, output, method, pw, hide), progress, source.Token);
+
+            var name = System.IO.Path.GetFileName(result.ArchivePath);
+            ResultMessage = pw.Length > 0
+                ? $"{name} を作りました。このパスワードで {result.FileCount} 個すべてを開けることを確かめました。"
+                : $"{name} を作りました。{result.FileCount} 個すべてを開けることを確かめました。";
+            ResultCaution = AdviceText.ResultCaution(method, pw.Length > 0);
+            archivePath = result.ArchivePath;
+            createdPassword = pw;
+            createdPreset = method;
+            createdHideNames = hide;
+            ProgressPercent = 100;
+            Stage = CreateStage.Done;
+            log.Info(Module, $"作成できました: {result.ArchivePath} ({result.FileCount} 個、{watch.ElapsedMilliseconds} ms)");
+        }
+        catch (OperationCanceledException oce) when (source.IsCancellationRequested)
+        {
+            if (oce.Data["cleanup"] is string left) log.Error("create", "一時フォルダーを消せませんでした: " + left);
+            Stage = CreateStage.Input;
+            log.Info(Module, $"作成を取り消しました ({watch.ElapsedMilliseconds} ms)");
+        }
+        catch (Exception ex)
+        {
+            ErrorMessage = UiErrors.Describe(log, Module, "書庫の作成", ex);
+            Stage = CreateStage.Failed;
+        }
+        finally
+        {
+            cts = null;
+        }
+    }
+
+    [RelayCommand]
+    void Cancel() => cts?.Cancel();
+
+    // Once Done, what is copied is what the archive was made with, even if the fields were edited since.
+    string PasswordForCopy => Stage == CreateStage.Done ? createdPassword : Password;
+
+    bool CanCopyPassword() => PasswordForCopy.Length > 0;
+
+    [RelayCommand(CanExecute = nameof(CanCopyPassword))]
+    void CopyPassword() => ui.CopySecret(PasswordForCopy);
+
+    [RelayCommand]
+    void CopyGuide()
+    {
+        var done = Stage == CreateStage.Done;
+        ui.CopyText(done
+            ? AdviceText.RecipientGuide(createdPreset, createdPassword.Length > 0, createdHideNames)
+            : AdviceText.RecipientGuide(Preset, HasPassword, HideNames));
+    }
+
+    [RelayCommand]
+    void Reveal()
+    {
+        if (archivePath.Length > 0) ui.RevealFile(archivePath);
+    }
+
+    [RelayCommand]
+    void BackToInput()
+    {
+        if (Stage != CreateStage.Failed) return;
+        ErrorMessage = "";
+        ProgressPercent = 0;
+        Stage = CreateStage.Input;
+    }
+
+    [RelayCommand]
+    void PickArchive()
+    {
+        var picked = ui.PickArchive();
+        if (picked is not null) ExtractRequested?.Invoke(picked);
+    }
+}

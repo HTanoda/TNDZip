@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Check harness: draws the real windows off screen, without focus, and saves PNGs to .superpowers/shots. Not shipped. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <!-- The app project is self-contained, so a project that references it must be too. -->
+    <SelfContained>true</SelfContained>
+    <RootNamespace>UiShots</RootNamespace>
+    <SatelliteResourceLanguages>ja;en</SatelliteResourceLanguages>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- UseWPF removes System.IO from the implicit usings. -->
+    <Using Include="System.IO" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\TndZip.App\TndZip.App.csproj" />
+    <ProjectReference Include="..\..\src\TndZip.Core\TndZip.Core.csproj" />
+  </ItemGroup>
+
+</Project>

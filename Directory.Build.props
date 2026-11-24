@@ -1,0 +1,12 @@
+<Project>
+
+  <PropertyGroup>
+    <Version>0.1.0</Version>
+    <Authors>HIROKI TANODA (TND)</Authors>
+    <Company>HIROKI TANODA (TND)</Company>
+    <Copyright>Copyright (c) 2026 HIROKI TANODA (TND). All rights reserved.</Copyright>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+
+</Project>
