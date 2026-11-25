@@ -124,15 +124,15 @@ public sealed class CreateViewModelTests : IDisposable
         Assert.Equal("ZIP", vm.AesTitle);
         Assert.Equal("パスワードなし。どのパソコンでも開けます。", vm.AesDescription);
         Assert.Equal("7z", vm.SevenTitle);
-        Assert.Equal("パスワードなし。サイズが小さくなります。相手は 7-Zip などが必要です。", vm.SevenDescription);
+        Assert.Equal("パスワードなし。サイズが小さくなります。相手側に 7-Zip などが必要です。", vm.SevenDescription);
         Assert.Equal(AdviceText.NoPasswordHint, vm.PresetHint);
 
         vm.Password = "Abcd-1234-efgh";
 
         Assert.Equal("強い暗号の ZIP (AES-256)", vm.AesTitle);
-        Assert.Equal("相手は 7-Zip などの展開ソフトで開きます。Windows の「すべて展開」では開けません。", vm.AesDescription);
+        Assert.Equal("相手側に 7-Zip などの展開ソフトが必要です。", vm.AesDescription);
         Assert.Equal("7z (AES-256、ファイル名も隠す)", vm.SevenTitle);
-        Assert.Equal("いちばん安全で、サイズも小さくなります。相手は 7-Zip などが必要です。", vm.SevenDescription);
+        Assert.Equal("いちばん安全で、サイズも小さくなります。相手側に 7-Zip などが必要です。", vm.SevenDescription);
         Assert.Equal("", vm.PresetHint);
         Assert.Equal("どのパソコンでも開ける ZIP", vm.CompatTitle);
         Assert.Equal("暗号が弱く、解析されるおそれがあります。", vm.CompatWarning);
@@ -214,8 +214,11 @@ public sealed class CreateViewModelTests : IDisposable
         await vm.CreateCommand.ExecuteAsync(null);
 
         Assert.Equal(CreateStage.Done, vm.Stage);
-        Assert.Equal("report.zip を作りました。このパスワードで 1 個すべてを開けることを確かめました。", vm.ResultMessage);
-        Assert.Equal(AdviceText.ResultCaution(ArchivePreset.ZipAes256, true), vm.ResultCaution);
+        Assert.Equal("report.zip", vm.ResultName);
+        Assert.Equal("report.zip を作成しました", vm.ResultTitle);
+        Assert.Equal("このパスワードで 1 個すべて開けることを確認済みです。", vm.ResultMessage);
+        Assert.True(vm.ResultHasPassword);
+        Assert.Equal(AdviceText.ResultCaution(ArchivePreset.ZipAes256, true), (vm.ResultCautionTitle, vm.ResultCautionBody));
         Assert.True(File.Exists(dir.File("report.zip")));
         Assert.Equal(1, left);
     }
@@ -225,8 +228,79 @@ public sealed class CreateViewModelTests : IDisposable
     {
         vm.AddPaths([MakeFile("report.txt")]);
         await vm.CreateCommand.ExecuteAsync(null);
-        Assert.Equal("report.zip を作りました。1 個すべてを開けることを確かめました。", vm.ResultMessage);
-        Assert.Equal(AdviceText.ResultCaution(ArchivePreset.ZipAes256, false), vm.ResultCaution);
+        Assert.Equal("1 個すべて開けることを確認済みです。", vm.ResultMessage);
+        Assert.False(vm.ResultHasPassword);
+        Assert.Equal(("パスワードはかかっていません", ""), (vm.ResultCautionTitle, vm.ResultCautionBody));
+    }
+
+    // The compatible ZIP has no yellow box on the done screen (both texts empty), so the window shows the guide as a row of its own.
+    [Fact]
+    public async Task Create_Success_Compatible_HasNoCaution()
+    {
+        vm.AddPaths([MakeFile("report.txt")]);
+        vm.Password = "Abcd-1234-efgh";
+        vm.Preset = ArchivePreset.ZipCompatible;
+        await vm.CreateCommand.ExecuteAsync(null);
+        Assert.Equal(CreateStage.Done, vm.Stage);
+        Assert.Equal(("", ""), (vm.ResultCautionTitle, vm.ResultCautionBody));
+    }
+
+    [Fact]
+    public void ItemsSummary_CountAndTotal_OnlyCountWithAFolder()
+    {
+        var changed = new List<string?>();
+        vm.PropertyChanged += (_, e) => changed.Add(e.PropertyName);
+        Assert.Equal("", vm.ItemsSummary);
+
+        vm.AddPaths([MakeFile("a.txt"), MakeFile("b.txt")]);
+        var total = new FileInfo(dir.File("a.txt")).Length + new FileInfo(dir.File("b.txt")).Length;
+        Assert.Equal($"2 個・{total} B", vm.ItemsSummary);
+        Assert.Contains(nameof(vm.ItemsSummary), changed);
+
+        var sub = dir.File("docs");
+        Directory.CreateDirectory(sub);
+        vm.AddPaths([sub]);
+        Assert.Equal("3 個", vm.ItemsSummary);
+    }
+
+    [Fact]
+    public void CreateLabel_NamesWhatIsMade()
+    {
+        Assert.Equal("ZIP を作成", vm.CreateLabel);
+        vm.Preset = ArchivePreset.SevenZip;
+        Assert.Equal("7z を作成", vm.CreateLabel);
+    }
+
+    // The tooltip's reason is there exactly while Create cannot run from the input screen.
+    [Fact]
+    public void CreateBlockedReason_FollowsCanCreate()
+    {
+        Assert.Equal("圧縮するファイルを追加してください。", vm.CreateBlockedReason);
+        Assert.False(vm.CreateCommand.CanExecute(null));
+
+        vm.AddPaths([MakeFile("report.txt")]);
+        Assert.Null(vm.CreateBlockedReason);
+        Assert.True(vm.CreateCommand.CanExecute(null));
+
+        vm.Password = "パスワード";
+        Assert.Equal("パスワードに使えない文字があります。", vm.CreateBlockedReason);
+        Assert.False(vm.CreateCommand.CanExecute(null));
+
+        vm.Password = "";
+        vm.OutputPath = "";
+        Assert.Equal("保存先を選んでください。", vm.CreateBlockedReason);
+        Assert.False(vm.CreateCommand.CanExecute(null));
+    }
+
+    [Fact]
+    public void PickFiles_AddsThePickedFiles_AndNothingWhenCancelled()
+    {
+        vm.PickFilesCommand.Execute(null); // cancelled: the fake returns null
+        Assert.Empty(vm.Items);
+
+        ui.FilesResult = [MakeFile("a.txt"), MakeFile("b.txt")];
+        vm.PickFilesCommand.Execute(null);
+        Assert.Equal(["a.txt", "b.txt"], vm.Items.Select(i => i.Name));
     }
 
     [Fact]

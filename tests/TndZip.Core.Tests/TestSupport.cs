@@ -34,12 +34,14 @@ public sealed class FakeUi : IUiServices
     public List<string> OpenedFolders { get; } = [];
     public string? SavePathResult { get; set; }
     public string? ArchiveResult { get; set; }
+    public IReadOnlyList<string>? FilesResult { get; set; }
 
     public void CopySecret(string text) => Secrets.Add(text);
     public void CopyText(string text) => Texts.Add(text);
     public string? PickSavePath(string suggestedPath) => SavePathResult;
     public string? PickFolder(string initialFolder) => null;
     public string? PickArchive() => ArchiveResult;
+    public IReadOnlyList<string>? PickFiles() => FilesResult;
     public void RevealFile(string path) => Revealed.Add(path);
     public void OpenFolder(string path) => OpenedFolders.Add(path);
     public bool Defer { get; set; }

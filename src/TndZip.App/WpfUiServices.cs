@@ -70,6 +70,12 @@ public sealed class WpfUiServices(Dispatcher dispatcher) : IUiServices
         return dialog.ShowDialog(Owner) == true ? dialog.FileName : null;
     }
 
+    public IReadOnlyList<string>? PickFiles()
+    {
+        var dialog = new OpenFileDialog { Title = "圧縮するファイルを選んでください", Multiselect = true };
+        return dialog.ShowDialog(Owner) == true ? dialog.FileNames : null;
+    }
+
     public void RevealFile(string path) => StartExplorer("/select,\"" + path + "\"");
 
     public void OpenFolder(string path) => StartExplorer("\"" + path + "\"");

@@ -4,7 +4,7 @@
         Title="TNDZip - 展開" Width="420" SizeToContent="Height" ResizeMode="CanMinimize"
         WindowStartupLocation="CenterScreen" Icon="Assets/app.ico" UseLayoutRounding="True"
         PreviewKeyDown="OnPreviewKeyDown" Closing="OnClosing">
-    <Grid Margin="16,14,16,16">
+    <Grid Margin="24,16,24,24">
 
         <!-- Stage Probing -->
         <StackPanel Visibility="{Binding Stage, Converter={StaticResource EnumIs}, ConverterParameter=Probing}">
@@ -60,18 +60,29 @@
                     Padding="20,6" AutomationProperties.Name="展開を取り消す" />
         </StackPanel>
 
-        <!-- Stage Done -->
+        <!-- Stage Done: the same heading as the create window's done screen, then where the files went. -->
         <StackPanel Visibility="{Binding Stage, Converter={StaticResource EnumIs}, ConverterParameter=Done}">
-            <Border Style="{StaticResource BannerOk}" Padding="12,10">
-                <TextBlock TextWrapping="Wrap" LineHeight="22">
-                    <Run Text="✓ 完了:" FontWeight="SemiBold" />
-                    <Run Text="{Binding ResultMessage, Mode=OneWay}" />
-                </TextBlock>
+            <HeaderedContentControl Style="{StaticResource DoneHeader}" Header="展開しました" Content="{Binding ResultMessage}" />
+            <!-- The folder's name large, its full path small with the middle left out when long; the whole path is in the tooltip. -->
+            <Border Style="{StaticResource Card}" Padding="16,12" Margin="0,20,0,0" ToolTip="{Binding FolderPath}">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Style="{StaticResource Icon}" Text="&#xE8B7;" Margin="0,0,12,0" />
+                    <StackPanel Grid.Column="1">
+                        <TextBlock Text="{Binding FolderName}" TextTrimming="CharacterEllipsis" />
+                        <TextBlock Style="{StaticResource Hint}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" Margin="0,2,0,0"
+                                   Text="{Binding FolderPath, Converter={StaticResource PathPart}, ConverterParameter=short}"
+                                   AutomationProperties.Name="{Binding FolderPath, StringFormat=展開先: {0}}" />
+                    </StackPanel>
+                </Grid>
             </Border>
-            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,16,0,0">
-                <Button Content="フォルダーを開く" Command="{Binding OpenFolderCommand}" Padding="16,7" Margin="0,0,6,0"
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,24,0,0">
+                <Button Content="フォルダーを開く" Command="{Binding OpenFolderCommand}" IsDefault="True" MinWidth="120" Margin="0,0,8,0"
                         Style="{StaticResource AccentButtonStyle}" AutomationProperties.Name="フォルダーを開く" />
-                <Button Content="閉じる" Click="OnCloseClick" Padding="16,7" AutomationProperties.Name="閉じる" />
+                <Button Content="閉じる" Click="OnCloseClick" MinWidth="96" AutomationProperties.Name="閉じる" />
             </StackPanel>
         </StackPanel>
 

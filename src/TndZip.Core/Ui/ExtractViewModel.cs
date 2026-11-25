@@ -18,7 +18,6 @@ public partial class ExtractViewModel : ObservableObject
     readonly string archivePath;
     readonly string destinationParent;
     CancellationTokenSource? cts;
-    string folderPath = "";
     bool started;
 
     public ExtractViewModel(ExtractJob job, IUiServices ui, IAppLog log, string archivePath, string destinationParent)
@@ -40,6 +39,8 @@ public partial class ExtractViewModel : ObservableObject
     [ObservableProperty] string? passwordError;
     [ObservableProperty] int progressPercent;
     [ObservableProperty] string resultMessage = "";
+    [ObservableProperty] string folderName = "";
+    [ObservableProperty] string folderPath = "";
     [ObservableProperty] string errorMessage = "";
 
     public async Task StartAsync()
@@ -107,8 +108,9 @@ public partial class ExtractViewModel : ObservableObject
         var watch = Stopwatch.StartNew();
         var progress = new ActionProgress<int>(p => ui.Post(() => { if (Stage == ExtractStage.Working) ProgressPercent = p; }));
         var result = await job.RunAsync(archivePath, destinationParent, pw, progress, ct);
-        folderPath = result.FolderPath;
-        ResultMessage = Path.GetFileName(result.FolderPath) + " に展開しました。";
+        FolderPath = result.FolderPath;
+        FolderName = Path.GetFileName(result.FolderPath);
+        ResultMessage = result.FileCount is { } n ? $"{n} 個のファイルを保存しました。" : "";
         ProgressPercent = 100;
         Stage = ExtractStage.Done;
         log.Info(Module, $"展開できました: {result.FolderPath} ({watch.ElapsedMilliseconds} ms)");
@@ -135,6 +137,6 @@ public partial class ExtractViewModel : ObservableObject
     [RelayCommand]
     void OpenFolder()
     {
-        if (folderPath.Length > 0) ui.OpenFolder(folderPath);
+        if (FolderPath.Length > 0) ui.OpenFolder(FolderPath);
     }
 }

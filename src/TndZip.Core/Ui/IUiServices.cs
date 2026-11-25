@@ -9,6 +9,7 @@ public interface IUiServices
     string? PickSavePath(string suggestedPath);   // 取り消しは null
     string? PickFolder(string initialFolder);
     string? PickArchive();                        // 展開する書庫を選ぶ。取り消しは null
+    IReadOnlyList<string>? PickFiles();           // 圧縮するファイルを選ぶ (複数)。取り消しは null
     void RevealFile(string path);                 // エクスプローラーで、そのファイルを選んだ状態で開く
     void OpenFolder(string path);
     void Post(Action action);                     // UI のスレッドで走らせる

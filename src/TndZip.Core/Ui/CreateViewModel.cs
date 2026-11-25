@@ -12,7 +12,8 @@ namespace TndZip.Core.Ui;
 
 public enum CreateStage { Input, Working, Done, Failed }
 
-public sealed record InputItem(string Path, string Name, string SizeText);
+/// <summary>Bytes is null for a folder (its size is not walked).</summary>
+public sealed record InputItem(string Path, string Name, string SizeText, long? Bytes = null);
 
 public partial class CreateViewModel : ObservableObject
 {
@@ -38,6 +39,8 @@ public partial class CreateViewModel : ObservableObject
         {
             RefreshOutput();
             CreateCommand.NotifyCanExecuteChanged();
+            OnPropertyChanged(nameof(ItemsSummary));
+            OnPropertyChanged(nameof(CreateBlockedReason));
         };
     }
 
@@ -51,13 +54,13 @@ public partial class CreateViewModel : ObservableObject
     public event Action<IReadOnlyList<string>>? PathsRejected;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(CanHideNames))]
+    [NotifyPropertyChangedFor(nameof(CanHideNames), nameof(CreateLabel))]
     ArchivePreset preset = ArchivePreset.ZipAes256;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasPassword), nameof(CanHideNames), nameof(Strength), nameof(PasswordError),
         nameof(ShowCompatibleCard), nameof(ShowRecommended), nameof(PresetHint),
-        nameof(AesTitle), nameof(AesDescription), nameof(SevenTitle), nameof(SevenDescription))]
+        nameof(AesTitle), nameof(AesDescription), nameof(SevenTitle), nameof(SevenDescription), nameof(CreateBlockedReason))]
     [NotifyCanExecuteChangedFor(nameof(CreateCommand), nameof(CopyPasswordCommand))]
     string password = "";
 
@@ -66,6 +69,7 @@ public partial class CreateViewModel : ObservableObject
     [ObservableProperty] bool hideNames;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CreateBlockedReason))]
     [NotifyCanExecuteChangedFor(nameof(CreateCommand))]
     string outputPath = "";
 
@@ -74,9 +78,33 @@ public partial class CreateViewModel : ObservableObject
     CreateStage stage = CreateStage.Input;
 
     [ObservableProperty] int progressPercent;
+
+    // The done screen: the archive's name (heading and "send" row), the verification line, whether there is a password to pass on, and the yellow box.
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ResultTitle))]
+    string resultName = "";
     [ObservableProperty] string resultMessage = "";
-    [ObservableProperty] string resultCaution = "";
+    [ObservableProperty] bool resultHasPassword;
+    [ObservableProperty] string resultCautionTitle = "";
+    [ObservableProperty] string resultCautionBody = "";
     [ObservableProperty] string errorMessage = "";
+
+    public string ResultTitle => ResultName + " を作成しました";
+
+    /// <summary>"30 個・29.8 KB". With a folder in the list only the count is shown, because a folder's size is not walked.</summary>
+    public string ItemsSummary =>
+        Items.Count == 0 ? ""
+        : Items.All(i => i.Bytes is not null) ? $"{Items.Count} 個・{SizeText(Items.Sum(i => i.Bytes!.Value))}"
+        : $"{Items.Count} 個";
+
+    public string CreateLabel => Preset == ArchivePreset.SevenZip ? "7z を作成" : "ZIP を作成";
+
+    /// <summary>Why Create cannot run, for its tooltip (same conditions as CanCreate); null while it can.</summary>
+    public string? CreateBlockedReason =>
+        Items.Count == 0 ? "圧縮するファイルを追加してください。"
+        : !PasswordRules.IsAllowed(Password) ? "パスワードに使えない文字があります。"
+        : OutputPath.Length == 0 ? "保存先を選んでください。"
+        : null;
 
     public bool HasPassword => Password.Length > 0;
     public bool CanHideNames => HasPassword && Preset == ArchivePreset.ZipAes256;
@@ -139,8 +167,8 @@ public partial class CreateViewModel : ObservableObject
                 if (accepting && Items.Any(i => string.Equals(i.Path, full, StringComparison.OrdinalIgnoreCase))) continue;
                 var attrs = File.GetAttributes(full);
                 if (!accepting) { rejected.Add(full); continue; }
-                var size = attrs.HasFlag(FileAttributes.Directory) ? "フォルダー" : SizeText(new FileInfo(full).Length);
-                Items.Add(new InputItem(full, System.IO.Path.GetFileName(full), size));
+                long? bytes = attrs.HasFlag(FileAttributes.Directory) ? null : new FileInfo(full).Length;
+                Items.Add(new InputItem(full, System.IO.Path.GetFileName(full), bytes is { } b ? SizeText(b) : "フォルダー", bytes));
             }
             catch (Exception e) when (e is FileNotFoundException or DirectoryNotFoundException)
             {
@@ -245,11 +273,14 @@ public partial class CreateViewModel : ObservableObject
             var progress = new ActionProgress<int>(p => ui.Post(() => { if (Stage == CreateStage.Working) ProgressPercent = p; }));
             var result = await job.RunAsync(new CreateOptions(inputs, output, method, pw, hide), progress, source.Token);
 
-            var name = System.IO.Path.GetFileName(result.ArchivePath);
+            ResultName = System.IO.Path.GetFileName(result.ArchivePath);
             ResultMessage = pw.Length > 0
-                ? $"{name} を作りました。このパスワードで {result.FileCount} 個すべてを開けることを確かめました。"
-                : $"{name} を作りました。{result.FileCount} 個すべてを開けることを確かめました。";
-            ResultCaution = AdviceText.ResultCaution(method, pw.Length > 0);
+                ? $"このパスワードで {result.FileCount} 個すべて開けることを確認済みです。"
+                : $"{result.FileCount} 個すべて開けることを確認済みです。";
+            ResultHasPassword = pw.Length > 0;
+            var caution = AdviceText.ResultCaution(method, pw.Length > 0);
+            ResultCautionTitle = caution?.Title ?? "";
+            ResultCautionBody = caution?.Body ?? "";
             archivePath = result.ArchivePath;
             createdPassword = pw;
             createdPreset = method;
@@ -308,6 +339,12 @@ public partial class CreateViewModel : ObservableObject
         ErrorMessage = "";
         ProgressPercent = 0;
         Stage = CreateStage.Input;
+    }
+
+    [RelayCommand]
+    void PickFiles()
+    {
+        if (ui.PickFiles() is { } picked) AddPaths(picked);
     }
 
     [RelayCommand]

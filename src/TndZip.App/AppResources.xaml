@@ -3,9 +3,14 @@
                     xmlns:local="clr-namespace:TndZip.App">
 
     <!-- Shared by App.xaml and the check harness (tools/UiShots), which loads this file into a plain Application. -->
+    <!-- Sizes, spacing and colors follow the design handoff of 2026-11-25: spacing in multiples of 4, corner radius 4, colors only through theme brushes. -->
     <local:EnumIs x:Key="EnumIs" />
     <local:StrengthConverter x:Key="Strength" />
     <local:PathPart x:Key="PathPart" />
+    <BooleanToVisibilityConverter x:Key="BoolVis" />
+
+    <!-- Segoe MDL2 Assets is the fallback where Segoe Fluent Icons is missing (Windows 10). -->
+    <FontFamily x:Key="IconFont">Segoe Fluent Icons, Segoe MDL2 Assets</FontFamily>
 
     <!-- Hierarchy comes from size and weight, not from color. -->
     <Style x:Key="WindowTitle" TargetType="TextBlock">
@@ -14,11 +19,11 @@
         <Setter Property="TextWrapping" Value="Wrap" />
     </Style>
 
+    <!-- 24 above (between sections), 8 below (to the part it names). -->
     <Style x:Key="SectionLabel" TargetType="TextBlock">
-        <Setter Property="FontSize" Value="12" />
+        <Setter Property="FontSize" Value="14" />
         <Setter Property="FontWeight" Value="SemiBold" />
-        <Setter Property="Margin" Value="0,14,0,5" />
-        <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
+        <Setter Property="Margin" Value="0,24,0,8" />
     </Style>
 
     <Style x:Key="Hint" TargetType="TextBlock">
@@ -27,53 +32,112 @@
         <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
     </Style>
 
+    <Style x:Key="Icon" TargetType="TextBlock">
+        <Setter Property="FontFamily" Value="{StaticResource IconFont}" />
+        <Setter Property="FontSize" Value="16" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+        <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
+    </Style>
+
+    <!-- A button that is only an icon. The hover and pressed fills are the theme's own. -->
+    <Style x:Key="IconButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+        <Setter Property="FontFamily" Value="{StaticResource IconFont}" />
+        <Setter Property="FontSize" Value="10" />
+        <Setter Property="Width" Value="32" />
+        <Setter Property="Height" Value="32" />
+        <Setter Property="Padding" Value="0" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
+    </Style>
+
+    <!-- The surface of the list, the destination row and the rows of the done screens. -->
+    <Style x:Key="Card" TargetType="Border">
+        <Setter Property="CornerRadius" Value="4" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="BorderBrush" Value="{DynamicResource CardStrokeColorDefaultBrush}" />
+        <Setter Property="Background" Value="{DynamicResource CardBackgroundFillColorDefaultBrush}" />
+    </Style>
+
     <Style x:Key="Banner" TargetType="Border">
-        <Setter Property="Padding" Value="10,8" />
-        <Setter Property="CornerRadius" Value="6" />
+        <Setter Property="Padding" Value="12,8" />
+        <Setter Property="CornerRadius" Value="4" />
         <Setter Property="Background" Value="{DynamicResource SubtleFillColorTertiaryBrush}" />
-    </Style>
-    <Style x:Key="BannerWarn" TargetType="Border" BasedOn="{StaticResource Banner}">
-        <Setter Property="Background" Value="{DynamicResource SystemFillColorCautionBackgroundBrush}" />
-    </Style>
-    <Style x:Key="BannerOk" TargetType="Border" BasedOn="{StaticResource Banner}">
-        <Setter Property="Background" Value="{DynamicResource SystemFillColorSuccessBackgroundBrush}" />
     </Style>
     <Style x:Key="BannerError" TargetType="Border" BasedOn="{StaticResource Banner}">
         <Setter Property="Background" Value="{DynamicResource SystemFillColorCriticalBackgroundBrush}" />
     </Style>
 
-    <BooleanToVisibilityConverter x:Key="BoolVis" />
+    <!-- The top of both done screens: the mark, what happened (Header) and one line of detail (Content; hidden when empty). -->
+    <Style x:Key="DoneHeader" TargetType="HeaderedContentControl">
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="HeaderedContentControl">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Style="{StaticResource Icon}" Text="&#xEC61;" FontSize="24" Margin="0,2,12,0" VerticalAlignment="Top"
+                                   Foreground="{DynamicResource SystemFillColorSuccessBrush}" />
+                        <StackPanel Grid.Column="1">
+                            <TextBlock Text="{Binding Header, RelativeSource={RelativeSource TemplatedParent}}"
+                                       FontSize="20" FontWeight="SemiBold" TextWrapping="Wrap" />
+                            <TextBlock x:Name="Detail" Text="{Binding Content, RelativeSource={RelativeSource TemplatedParent}}"
+                                       Margin="0,4,0,0" TextWrapping="Wrap" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                        </StackPanel>
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="Content" Value="">
+                            <Setter TargetName="Detail" Property="Visibility" Value="Collapsed" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
 
-    <!-- A radio button drawn as a whole card: the dot, then the content. The chosen card gets an accent outline and a filled dot, so it does not rely on color alone. -->
+    <!-- A radio button drawn as a whole card: the mark, then the content. Anywhere inside the outline chooses it.
+         The chosen card gets a 2-wide accent outline; the content sits 13 / 17 from the outer edge either way, so nothing moves.
+         The mark is drawn here in the theme's shape (20 wide; filled with a white dot when chosen), not with a nested RadioButton:
+         a nested one would show up to screen readers as a second, nameless radio button. -->
     <Style x:Key="CardRadio" TargetType="RadioButton">
         <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
-        <Setter Property="Margin" Value="0,0,0,4" />
+        <Setter Property="Margin" Value="0,0,0,8" />
         <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+        <Setter Property="FocusVisualStyle" Value="{DynamicResource DefaultControlFocusVisualStyle}" />
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="RadioButton">
-                    <Border x:Name="Bd" Padding="12,6" CornerRadius="6" BorderThickness="1.5"
-                            BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
-                            Background="{DynamicResource CardBackgroundFillColorDefaultBrush}">
-                        <Grid>
+                    <Grid>
+                        <Border x:Name="Bd" CornerRadius="4" BorderThickness="1"
+                                BorderBrush="{DynamicResource SurfaceStrokeColorDefaultBrush}"
+                                Background="{DynamicResource CardBackgroundFillColorDefaultBrush}" />
+                        <Border x:Name="Hover" CornerRadius="4" Visibility="Collapsed"
+                                Background="{DynamicResource SubtleFillColorSecondaryBrush}" />
+                        <Grid Margin="17,13">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="Auto" />
                                 <ColumnDefinition Width="*" />
                             </Grid.ColumnDefinitions>
-                            <Grid Width="16" Height="16" Margin="0,2,10,0" VerticalAlignment="Top">
-                                <Ellipse Stroke="{DynamicResource TextFillColorSecondaryBrush}" StrokeThickness="1.5" />
+                            <Grid Width="20" Height="20" Margin="0,0,12,0" VerticalAlignment="Top">
+                                <Ellipse x:Name="Ring" StrokeThickness="1" Stroke="{DynamicResource TextFillColorSecondaryBrush}" />
                                 <Ellipse x:Name="Dot" Width="8" Height="8" Visibility="Collapsed"
-                                         Fill="{DynamicResource AccentFillColorDefaultBrush}" />
+                                         Fill="{DynamicResource TextOnAccentFillColorPrimaryBrush}" />
                             </Grid>
                             <ContentPresenter Grid.Column="1" />
                         </Grid>
-                    </Border>
+                    </Grid>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
-                            <Setter TargetName="Bd" Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}" />
+                            <Setter TargetName="Hover" Property="Visibility" Value="Visible" />
                         </Trigger>
                         <Trigger Property="IsChecked" Value="True">
+                            <Setter TargetName="Bd" Property="BorderThickness" Value="2" />
                             <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource AccentFillColorDefaultBrush}" />
+                            <Setter TargetName="Ring" Property="Stroke" Value="{DynamicResource AccentFillColorDefaultBrush}" />
+                            <Setter TargetName="Ring" Property="Fill" Value="{DynamicResource AccentFillColorDefaultBrush}" />
                             <Setter TargetName="Dot" Property="Visibility" Value="Visible" />
                         </Trigger>
                     </ControlTemplate.Triggers>
@@ -84,8 +148,8 @@
 
     <Style x:Key="Badge" TargetType="Border">
         <Setter Property="Margin" Value="8,0,0,0" />
-        <Setter Property="Padding" Value="6,1" />
-        <Setter Property="CornerRadius" Value="4" />
+        <Setter Property="Padding" Value="8,2" />
+        <Setter Property="CornerRadius" Value="10" />
         <Setter Property="VerticalAlignment" Value="Center" />
         <Setter Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}" />
     </Style>

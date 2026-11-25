@@ -40,6 +40,7 @@ static class Program
         public string? PickSavePath(string suggestedPath) => null;
         public string? PickFolder(string initialFolder) => null;
         public string? PickArchive() => null;
+        public IReadOnlyList<string>? PickFiles() => null;
         public void RevealFile(string path) { }
         public void OpenFolder(string path) { }
         public void Post(Action action)
@@ -73,6 +74,19 @@ static class Program
             Source = new Uri("pack://application:,,,/TndZip;component/AppResources.xaml"),
         });
         if (Application.Current.GetType() != typeof(Application)) return Fail("Application is not the plain class");
+        // Every theme key the windows name must resolve: a DynamicResource that does not is silently drawn as nothing.
+        string[] themeKeys =
+        [
+            "SolidBackgroundFillColorBaseBrush", "CardBackgroundFillColorDefaultBrush", "CardStrokeColorDefaultBrush",
+            "SurfaceStrokeColorDefaultBrush", "SubtleFillColorSecondaryBrush", "SubtleFillColorTertiaryBrush",
+            "TextFillColorPrimaryBrush", "TextFillColorSecondaryBrush", "AccentTextFillColorPrimaryBrush",
+            "AccentFillColorDefaultBrush", "TextOnAccentFillColorPrimaryBrush",
+            "SystemFillColorSuccessBrush", "SystemFillColorCautionBrush", "SystemFillColorCautionBackgroundBrush",
+            "SystemFillColorCriticalBrush", "SystemFillColorCriticalBackgroundBrush", "ControlStrongStrokeColorDisabledBrush",
+            "DefaultControlFocusVisualStyle", "AccentButtonStyle",
+        ];
+        var missing = themeKeys.Where(k => app.TryFindResource(k) is null).ToList();
+        if (missing.Count > 0) return Fail("theme resources not found: " + string.Join(", ", missing));
         SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext(Dispatcher.CurrentDispatcher));
 
         var root = Path.Combine(Path.GetTempPath(), "TndZipShots", Guid.NewGuid().ToString("N"));
@@ -114,6 +128,21 @@ static class Program
             vm.GenerateCommand.Execute(null);
             w = ShowCreate(vm);
             Shoot(w, "create-items");
+            var passwordText = (TextBox)w.FindName("PasswordText");
+            Console.WriteLine("  theme TextBox clear button: " +
+                (passwordText.Template.FindName("DeleteButton", passwordText) is UIElement clear ? "found, " + clear.Visibility : "not found"));
+
+            // create-drop-overlay: what a drag over the window shows (set directly; nothing is dragged here)
+            ((UIElement)w.FindName("DropOverlay")).Visibility = Visibility.Visible;
+            Shoot(w, "create-drop-overlay");
+            ((UIElement)w.FindName("DropOverlay")).Visibility = Visibility.Collapsed;
+
+            // create-password-masked: the eye is struck through and the field shows dots
+            // (generated again first: the masked box only follows password changes made while the window exists)
+            vm.GenerateCommand.Execute(null);
+            vm.PasswordVisible = false;
+            Shoot(w, "create-password-masked");
+            vm.PasswordVisible = true;
 
             // 3 create-working (extra)
             vm.Stage = CreateStage.Working;
@@ -165,12 +194,12 @@ static class Program
             Shoot(w, "create-sevenzip");
             CloseCreate(w, vm);
 
-            // create-small-screen: the window is capped at 620 dip, so the middle scrolls and the bottom row stays in view
+            // create-small-screen: the window is capped at 440 dip, so the two columns scroll and the bottom band stays in view
             vm = NewVm();
             vm.AddPaths(three);
             vm.GenerateCommand.Execute(null);
             vm.HideNames = true;
-            w = ShowCreate(vm, 620);
+            w = ShowCreate(vm, 440);
             Shoot(w, "create-small-screen");
             CloseCreate(w, vm);
 
@@ -206,6 +235,30 @@ static class Program
             Await(vm.CreateCommand.ExecuteAsync(null));
             if (vm.Stage != CreateStage.Done) return Fail("create did not finish: " + vm.ErrorMessage);
             Shoot(w, "create-done");
+
+            // create-done-copied: the pressed button says so (the click goes to the fake services, not to the clipboard)
+            ((Button)w.FindName("CopyPasswordButton")).RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+            Shoot(w, "create-done-copied");
+            CloseCreate(w, vm);
+
+            // create-done-compat: no yellow box, the guide is a row of its own
+            vm = NewVm(real: true);
+            vm.AddPaths(three);
+            vm.GenerateCommand.Execute(null);
+            vm.Preset = ArchivePreset.ZipCompatible;
+            w = ShowCreate(vm);
+            Await(vm.CreateCommand.ExecuteAsync(null));
+            if (vm.Stage != CreateStage.Done) return Fail("create (compatible) did not finish: " + vm.ErrorMessage);
+            Shoot(w, "create-done-compat");
+            CloseCreate(w, vm);
+
+            // create-done-no-password: no password row, the box says there is no password
+            vm = NewVm(real: true);
+            vm.AddPaths(three);
+            w = ShowCreate(vm);
+            Await(vm.CreateCommand.ExecuteAsync(null));
+            if (vm.Stage != CreateStage.Done) return Fail("create (no password) did not finish: " + vm.ErrorMessage);
+            Shoot(w, "create-done-no-password");
             CloseCreate(w, vm);
 
             // 8 create-failed (an input vanished before the job started)
@@ -380,8 +433,15 @@ static class Program
         using (var dc = scene.RenderOpen())
         {
             dc.DrawRectangle(back, null, new Rect(0, 0, dipW, dipH));
-            dc.PushTransform(new TranslateTransform(m.Left, m.Top));
-            dc.DrawRectangle(new VisualBrush(content) { Stretch = Stretch.None, AlignmentX = AlignmentX.Left, AlignmentY = AlignmentY.Top }, null, new Rect(0, 0, content.ActualWidth, content.ActualHeight));
+            // The view box is the whole client area (a visual brush's absolute space already has the content at its margin offset),
+            // so what the content draws out into its margin (the scroll bar) is in the picture too.
+            var brush = new VisualBrush(content)
+            {
+                Stretch = Stretch.None,
+                ViewboxUnits = BrushMappingMode.Absolute,
+                Viewbox = new Rect(0, 0, dipW, dipH),
+            };
+            dc.DrawRectangle(brush, null, new Rect(0, 0, dipW, dipH));
         }
         bmp.Render(scene);
         var encoder = new PngBitmapEncoder();

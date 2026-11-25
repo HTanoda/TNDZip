@@ -18,26 +18,25 @@ public static class AdviceText
 
     public static string CardDescription(ArchivePreset preset, bool hasPassword) => (preset, hasPassword) switch
     {
-        (ArchivePreset.ZipAes256, true) => "相手は 7-Zip などの展開ソフトで開きます。Windows の「すべて展開」では開けません。",
-        (ArchivePreset.ZipCompatible, true) => "相手は Windows の「すべて展開」で開けます。",
-        (ArchivePreset.SevenZip, true) => "いちばん安全で、サイズも小さくなります。相手は 7-Zip などが必要です。",
-        (ArchivePreset.SevenZip, false) => "パスワードなし。サイズが小さくなります。相手は 7-Zip などが必要です。",
+        (ArchivePreset.ZipAes256, true) => "相手側に 7-Zip などの展開ソフトが必要です。",
+        (ArchivePreset.ZipCompatible, true) => "Windows の「すべて展開」でそのまま開けます。",
+        (ArchivePreset.SevenZip, true) => "いちばん安全で、サイズも小さくなります。相手側に 7-Zip などが必要です。",
+        (ArchivePreset.SevenZip, false) => "パスワードなし。サイズが小さくなります。相手側に 7-Zip などが必要です。",
         _ => "パスワードなし。どのパソコンでも開けます。",
     };
 
     public static string? CardWarning(ArchivePreset preset, bool hasPassword) =>
         preset == ArchivePreset.ZipCompatible && hasPassword ? "暗号が弱く、解析されるおそれがあります。" : null;
 
-    public static string ResultCaution(ArchivePreset preset, bool hasPassword)
+    /// <summary>The yellow box on the done screen: what to know, and (Body) what to tell the recipient. Null means no box.
+    /// The compatible ZIP has none: its weak cipher is warned about when it is chosen, not afterwards.</summary>
+    public static (string Title, string Body)? ResultCaution(ArchivePreset preset, bool hasPassword) => (preset, hasPassword) switch
     {
-        if (!hasPassword) return "パスワードはかかっていません。";
-        return preset switch
-        {
-            ArchivePreset.ZipAes256 => "相手に 7-Zip などの展開ソフトが必要です。Windows の「すべて展開」では開けません。",
-            ArchivePreset.ZipCompatible => "暗号が弱い方式です。重要なファイルには使わないでください。",
-            _ => "相手に 7-Zip などの展開ソフトが必要です。",
-        };
-    }
+        (_, false) => ("パスワードはかかっていません", ""),
+        (ArchivePreset.ZipAes256, true) => ("相手側に展開ソフトが必要です", "Windows の「すべて展開」では開けません。7-Zip などで開くよう伝えてください。"),
+        (ArchivePreset.SevenZip, true) => ("相手側に展開ソフトが必要です", "7-Zip などで開くよう伝えてください。"),
+        _ => null,
+    };
 
     public static string RecipientGuide(ArchivePreset preset, bool hasPassword, bool hideNames)
     {

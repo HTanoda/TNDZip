@@ -5,7 +5,8 @@ namespace TndZip.Core.Extract;
 
 public enum PasswordNeed { NotNeeded, Needed }
 
-public sealed record ExtractResult(string FolderPath);
+/// <summary>FileCount is null when the extracted folder could not be listed.</summary>
+public sealed record ExtractResult(string FolderPath, int? FileCount = null);
 
 public sealed class WrongPasswordException() : Exception("パスワードが違います。");
 
@@ -61,7 +62,7 @@ public sealed class ExtractJob(ISevenZipRunner runner)
                     $"展開は済みましたが、ほかのプログラム (ウイルス対策ソフトなど) がファイルを使っているため、フォルダーを移せませんでした。展開した物は {source} にあります。",
                     blocked);
             }
-            result = new ExtractResult(final);
+            result = new ExtractResult(final, CountFiles(final));
         }
         catch (Exception e)
         {
@@ -71,5 +72,12 @@ public sealed class ExtractJob(ISevenZipRunner runner)
         if (!await TempFolder.DeleteAsync(tmp))
             throw new UserFacingException($"作業用の一時フォルダーを消せませんでした: {tmp}。手で削除してください。展開した物は {result.FolderPath} にできています。");
         return result;
+    }
+
+    // Only for the done screen: a folder that cannot be listed must not turn a finished extraction into a failure.
+    static int? CountFiles(string folder)
+    {
+        try { return Directory.EnumerateFiles(folder, "*", SearchOption.AllDirectories).Count(); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return null; }
     }
 }

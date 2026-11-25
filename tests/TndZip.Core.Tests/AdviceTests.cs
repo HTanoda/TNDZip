@@ -21,12 +21,12 @@ public class AdviceTests
         Assert.Equal(expected, AdviceText.CardTitle(p, pw));
 
     [Theory]
-    [InlineData(Aes, true, "相手は 7-Zip などの展開ソフトで開きます。Windows の「すべて展開」では開けません。")]
-    [InlineData(Compat, true, "相手は Windows の「すべて展開」で開けます。")]
-    [InlineData(Seven, true, "いちばん安全で、サイズも小さくなります。相手は 7-Zip などが必要です。")]
+    [InlineData(Aes, true, "相手側に 7-Zip などの展開ソフトが必要です。")]
+    [InlineData(Compat, true, "Windows の「すべて展開」でそのまま開けます。")]
+    [InlineData(Seven, true, "いちばん安全で、サイズも小さくなります。相手側に 7-Zip などが必要です。")]
     [InlineData(Aes, false, "パスワードなし。どのパソコンでも開けます。")]
     [InlineData(Compat, false, "パスワードなし。どのパソコンでも開けます。")]
-    [InlineData(Seven, false, "パスワードなし。サイズが小さくなります。相手は 7-Zip などが必要です。")]
+    [InlineData(Seven, false, "パスワードなし。サイズが小さくなります。相手側に 7-Zip などが必要です。")]
     public void CardDescription(ArchivePreset p, bool pw, string expected) =>
         Assert.Equal(expected, AdviceText.CardDescription(p, pw));
 
@@ -45,14 +45,18 @@ public class AdviceTests
         Assert.Equal("パスワードを入れると、暗号の強さを選べます", AdviceText.NoPasswordHint);
 
     [Theory]
-    [InlineData(Aes, true, "相手に 7-Zip などの展開ソフトが必要です。Windows の「すべて展開」では開けません。")]
-    [InlineData(Compat, true, "暗号が弱い方式です。重要なファイルには使わないでください。")]
-    [InlineData(Seven, true, "相手に 7-Zip などの展開ソフトが必要です。")]
-    [InlineData(Aes, false, "パスワードはかかっていません。")]
-    [InlineData(Compat, false, "パスワードはかかっていません。")]
-    [InlineData(Seven, false, "パスワードはかかっていません。")]
-    public void ResultCaution(ArchivePreset p, bool pw, string expected) =>
-        Assert.Equal(expected, AdviceText.ResultCaution(p, pw));
+    [InlineData(Aes, true, "相手側に展開ソフトが必要です", "Windows の「すべて展開」では開けません。7-Zip などで開くよう伝えてください。")]
+    [InlineData(Seven, true, "相手側に展開ソフトが必要です", "7-Zip などで開くよう伝えてください。")]
+    [InlineData(Aes, false, "パスワードはかかっていません", "")]
+    [InlineData(Compat, false, "パスワードはかかっていません", "")]
+    [InlineData(Seven, false, "パスワードはかかっていません", "")]
+    public void ResultCaution(ArchivePreset p, bool pw, string title, string body) =>
+        Assert.Equal((title, body), AdviceText.ResultCaution(p, pw));
+
+    // The weak cipher is warned about on the card when it is chosen; the done screen has no box for it.
+    [Fact]
+    public void ResultCaution_CompatibleWithPassword_HasNone() =>
+        Assert.Null(AdviceText.ResultCaution(Compat, true));
 
     [Theory]
     [InlineData(Aes, true, false, "添付の ZIP ファイルは、AES-256 で暗号化しています。Windows の「すべて展開」では展開できません。7-Zip などの対応ソフトで展開してください。パスワードは別にお知らせします。")]

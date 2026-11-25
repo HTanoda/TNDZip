@@ -35,7 +35,9 @@ public sealed class ExtractViewModelTests : IDisposable
         var vm = Vm(await MakeArchive(""));
         await vm.StartAsync();
         Assert.Equal(ExtractStage.Done, vm.Stage);
-        Assert.Equal("plain に展開しました。", vm.ResultMessage);
+        Assert.Equal("1 個のファイルを保存しました。", vm.ResultMessage);
+        Assert.Equal("plain", vm.FolderName);
+        Assert.Equal(Path.Combine(Dest, "plain"), vm.FolderPath);
         Assert.True(File.Exists(Path.Combine(Dest, "plain", "note.txt")) || File.Exists(Path.Combine(Dest, "note.txt")));
         vm.OpenFolderCommand.Execute(null);
         Assert.Single(ui.OpenedFolders);
