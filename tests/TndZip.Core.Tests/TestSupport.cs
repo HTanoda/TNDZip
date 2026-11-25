@@ -100,6 +100,39 @@ public sealed class ReportingRunner(ISevenZipRunner inner) : ISevenZipRunner
     }
 }
 
+/// <summary>After a 7-Zip call, keeps one file open for a while, the way antivirus does with a file that was just written.</summary>
+public sealed class HoldingRunner(ISevenZipRunner inner, Func<IReadOnlyList<string>, string?> pick, FileShare share, TimeSpan hold)
+    : ISevenZipRunner, IDisposable
+{
+    FileStream? held;
+    public bool HeldOnce { get; private set; }
+
+    /// <summary>The first file that an "x" call wrote under its -o folder.</summary>
+    public static string? FirstExtractedFile(IReadOnlyList<string> args) =>
+        args[0] == "x"
+            ? Directory.EnumerateFiles(args.First(a => a.StartsWith("-o"))[2..], "*", SearchOption.AllDirectories).First()
+            : null;
+
+    /// <summary>The archive that an "a" call wrote.</summary>
+    public static string? BuiltArchive(IReadOnlyList<string> args) =>
+        args[0] == "a" ? args.First(a => a.EndsWith(".zip") && File.Exists(a)) : null;
+
+    public async Task<SevenZipResult> RunAsync(IReadOnlyList<string> args, string? stdinLine,
+        IProgress<int>? progress, CancellationToken ct)
+    {
+        var r = await inner.RunAsync(args, stdinLine, progress, ct);
+        if (!HeldOnce && pick(args) is { } path)
+        {
+            held = new FileStream(path, FileMode.Open, FileAccess.Read, share);
+            HeldOnce = true;
+            if (hold != Timeout.InfiniteTimeSpan) _ = Task.Delay(hold).ContinueWith(_ => held.Dispose());
+        }
+        return r;
+    }
+
+    public void Dispose() => held?.Dispose();
+}
+
 public sealed class RecordingRunner(ISevenZipRunner inner) : ISevenZipRunner
 {
     public List<(IReadOnlyList<string> Args, string? StdinLine)> Calls { get; } = [];

@@ -11,6 +11,9 @@ public sealed class WrongPasswordException() : Exception("パスワードが違�
 
 public sealed class ExtractJob(ISevenZipRunner runner)
 {
+    /// <summary>How long to wait for another program to let go of the extracted files before giving up on the move.</summary>
+    internal TimeSpan MoveWait { get; init; } = TimeSpan.FromSeconds(30);
+
     // Design 7, step 1. "-p" with stdin closed avoids a prompt (without -p an encrypted 7z gives 255, indistinguishable from damage).
     public async Task<PasswordNeed> ProbeAsync(string archivePath, CancellationToken ct)
     {
@@ -27,6 +30,7 @@ public sealed class ExtractJob(ISevenZipRunner runner)
     {
         var tmp = TempFolder.Create(destinationParent, "展開先に書き込めません。展開先を変更してください。");
         ExtractResult result;
+        var keep = false; // true when the extracted files stay in tmp because they could not be moved
         try
         {
             var r = await runner.RunAsync(["x", archivePath, "-o" + tmp, "-snz", "-bso0"],
@@ -44,16 +48,24 @@ public sealed class ExtractJob(ISevenZipRunner runner)
             var source = single ? top[0] : tmp;
             var name = single ? Path.GetFileName(top[0]) : OutputNaming.ExtractFolderName(archivePath);
             var final = OutputNaming.MakeUnique(Path.Combine(destinationParent, name));
-            try { Directory.Move(source, final); }
+            Exception? blocked;
+            try { blocked = await TempFolder.MoveAsync(() => Directory.Move(source, final), final, MoveWait, ct); }
             catch (IOException e) when (TempFolder.PathExists(final))
             {
                 throw new UserFacingException("フォルダーができたため、展開した物を置けませんでした。もう一度展開してください。", e);
+            }
+            if (blocked is not null)
+            {
+                keep = true; // the extraction itself succeeded: do not throw the files away
+                throw new UserFacingException(
+                    $"展開は済みましたが、ほかのプログラム (ウイルス対策ソフトなど) がファイルを使っているため、フォルダーを移せませんでした。展開した物は {source} にあります。",
+                    blocked);
             }
             result = new ExtractResult(final);
         }
         catch (Exception e)
         {
-            await TempFolder.DeleteAfterFailureAsync(tmp, e); // the original exception wins
+            if (!keep) await TempFolder.DeleteAfterFailureAsync(tmp, e); // the original exception wins
             throw;
         }
         if (!await TempFolder.DeleteAsync(tmp))

@@ -50,11 +50,15 @@ public sealed class CreateJob(ISevenZipRunner runner)
             }
 
             var final = OutputNaming.MakeUnique(options.OutputPath);
-            try { File.Move(built, final); }
+            Exception? blocked;
+            try { blocked = await TempFolder.MoveAsync(() => File.Move(built, final), final, TimeSpan.FromSeconds(30), ct); }
             catch (IOException e) when (TempFolder.PathExists(final))
             {
                 throw new UserFacingException("保存先に同じ名前のファイルができたため、書庫を置けませんでした。もう一度作成してください。", e);
             }
+            if (blocked is not null)
+                throw new UserFacingException(
+                    "ほかのプログラム (ウイルス対策ソフトなど) が書庫を使っているため、保存先に置けませんでした。もう一度作成してください。", blocked);
             try { File.GetAttributes(final); }
             catch (Exception e) when (e is FileNotFoundException or DirectoryNotFoundException)
             {

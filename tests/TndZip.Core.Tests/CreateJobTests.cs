@@ -90,6 +90,24 @@ public class CreateJobTests
         else Assert.All(files, e => Assert.Contains(marker, e.Method));
     }
 
+    // Same cause as Extract_FileHeldBriefly_WaitsAndSucceeds: a program that reads the new archive without sharing
+    // "delete" blocks the rename to the final name until it lets go.
+    [Fact]
+    public async Task Create_ArchiveHeldBriefly_WaitsAndSucceeds()
+    {
+        using var dir = new TempDir();
+        var (inputs, outDir) = JobFixture.Make(dir);
+        using var runner = new HoldingRunner(TestSupport.Runner(), HoldingRunner.BuiltArchive,
+            FileShare.Read, TimeSpan.FromSeconds(1));
+
+        var r = await new CreateJob(runner).RunAsync(
+            JobFixture.Opts(inputs, Path.Combine(outDir, "送付.zip"), ArchivePreset.ZipAes256), null, default);
+
+        Assert.True(runner.HeldOnce);
+        Assert.Equal(0, await JobFixture.TestExitAsync(r.ArchivePath, JobFixture.Pw));
+        Assert.Empty(Directory.GetDirectories(outDir, ".tndzip-*"));
+    }
+
     [Fact]
     public async Task Create_OpensWithPassword_NotWithAnother()
     {

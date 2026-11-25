@@ -48,6 +48,44 @@ public class ExtractJobTests
         Assert.Equal("架空の内容 C", File.ReadAllText(Path.Combine(r.FolderPath, "送付資料", "c.txt")));
     }
 
+    // 2026-11-25, office PC: another program had a just-extracted file open, Windows refused to rename the folder
+    // above it ("Access to the path ... is denied"), and the extraction was thrown away.
+    [Fact]
+    public async Task Extract_FileHeldBriefly_WaitsAndSucceeds()
+    {
+        using var dir = new TempDir();
+        var zip = await MakeArchive(dir, ArchivePreset.ZipAes256, JobFixture.Pw);
+        var dest = dir.File("dest");
+        Directory.CreateDirectory(dest);
+        using var runner = new HoldingRunner(TestSupport.Runner(), HoldingRunner.FirstExtractedFile,
+            FileShare.ReadWrite | FileShare.Delete, TimeSpan.FromSeconds(1));
+
+        var r = await new ExtractJob(runner).RunAsync(zip, dest, JobFixture.Pw, null, default);
+
+        Assert.True(runner.HeldOnce);
+        Assert.Equal("架空の内容 A", File.ReadAllText(Path.Combine(r.FolderPath, "a.txt")));
+        Assert.Single(Directory.GetFileSystemEntries(dest));
+    }
+
+    [Fact]
+    public async Task Extract_FileHeldTooLong_KeepsWhatWasExtracted()
+    {
+        using var dir = new TempDir();
+        var zip = await MakeArchive(dir, ArchivePreset.ZipAes256, JobFixture.Pw);
+        var dest = dir.File("dest");
+        Directory.CreateDirectory(dest);
+        using var runner = new HoldingRunner(TestSupport.Runner(), HoldingRunner.FirstExtractedFile,
+            FileShare.ReadWrite | FileShare.Delete, Timeout.InfiniteTimeSpan);
+        var job = new ExtractJob(runner) { MoveWait = TimeSpan.FromMilliseconds(600) };
+
+        var ex = await Assert.ThrowsAsync<UserFacingException>(() => job.RunAsync(zip, dest, JobFixture.Pw, null, default));
+
+        var kept = Assert.Single(Directory.GetFileSystemEntries(dest));
+        Assert.Contains("移せませんでした", ex.Message);
+        Assert.Contains(kept, ex.Message);
+        Assert.Equal("架空の内容 A", File.ReadAllText(Path.Combine(kept, "a.txt")));
+    }
+
     [Fact]
     public async Task Extract_ArchiveNamedDotZip_StaysInsideDestination()
     {

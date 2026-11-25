@@ -37,6 +37,28 @@ internal static class TempFolder
         return false;
     }
 
+    // Another program (antivirus, the search indexer) may have a just-written file open. Windows then refuses to
+    // rename that file, or any folder above it ("Access to the path ... is denied"), until the program lets go.
+    // Retries for up to `wait`. Returns null when moved, or the last refusal when the wait ran out.
+    // A refusal while `target` exists is a name clash, not a held file: it is thrown for the caller to report.
+    public static async Task<Exception?> MoveAsync(Action move, string target, TimeSpan wait, CancellationToken ct)
+    {
+        var until = DateTime.UtcNow + wait;
+        while (true)
+        {
+            try { move(); return null; }
+            // Only "in use" refusals are worth waiting for: access denied (5), sharing violation (32), lock violation (33).
+            // Anything else (path too long, source gone) fails at once with its own error.
+            catch (Exception e) when (e is UnauthorizedAccessException
+                                      || e is IOException && (e.HResult & 0xFFFF) is 5 or 32 or 33)
+            {
+                if (PathExists(target)) throw;
+                if (DateTime.UtcNow >= until) return e;
+            }
+            await Task.Delay(250, ct);
+        }
+    }
+
     // For a failure exit: the original exception wins, and a folder that could not be removed is recorded on it (Data["cleanup"]) for the log.
     public static async Task DeleteAfterFailureAsync(string path, Exception original)
     {
