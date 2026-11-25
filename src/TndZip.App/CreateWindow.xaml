@@ -10,7 +10,14 @@
     <Grid Margin="16,14,16,16">
 
         <!-- Stage Input -->
-        <StackPanel Visibility="{Binding Stage, Converter={StaticResource EnumIs}, ConverterParameter=Input}">
+        <!-- Everything but the bottom row scrolls when the window reaches MaxHeight (the work area), so Create is always reachable. -->
+        <Grid Visibility="{Binding Stage, Converter={StaticResource EnumIs}, ConverterParameter=Input}">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+        <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+        <StackPanel Margin="0,0,0,0">
             <TextBlock Style="{StaticResource SectionLabel}" Margin="0,0,0,5"
                        Text="{Binding Items.Count, StringFormat=入れるファイル ({0})}" />
             <Border BorderThickness="1" CornerRadius="6" Padding="4"
@@ -86,52 +93,6 @@
                         </TextBlock.Style>
                     </TextBlock>
                 </StackPanel>
-            </Border>
-
-            <TextBlock Text="送り先" Style="{StaticResource SectionLabel}" />
-            <Border CornerRadius="7" Background="{DynamicResource SubtleFillColorTertiaryBrush}">
-                <UniformGrid Columns="3" Margin="2">
-                    <RadioButton GroupName="Preset" Content="7-Zip などがある" Style="{StaticResource SegmentRadio}"
-                                 IsChecked="{Binding Preset, Mode=TwoWay, Converter={StaticResource EnumIs}, ConverterParameter=ZipAes256}"
-                                 AutomationProperties.Name="送り先: 7-Zip などがある (AES-256 の ZIP)" />
-                    <RadioButton GroupName="Preset" Content="標準機能だけ" Style="{StaticResource SegmentRadio}"
-                                 IsChecked="{Binding Preset, Mode=TwoWay, Converter={StaticResource EnumIs}, ConverterParameter=ZipCompatible}"
-                                 AutomationProperties.Name="送り先: 標準機能だけ (互換方式の ZIP)" />
-                    <RadioButton GroupName="Preset" Content="最高の安全 (7z)" Style="{StaticResource SegmentRadio}"
-                                 IsChecked="{Binding Preset, Mode=TwoWay, Converter={StaticResource EnumIs}, ConverterParameter=SevenZip}"
-                                 AutomationProperties.Name="送り先: 最高の安全 (7z)" />
-                </UniformGrid>
-            </Border>
-            <!-- The line under the segments: a warning gets a color, a mark and the word, so color is never the only signal. -->
-            <Border Margin="0,8,0,0">
-                <Border.Style>
-                    <Style TargetType="Border" BasedOn="{StaticResource Banner}">
-                        <Style.Triggers>
-                            <DataTrigger Binding="{Binding PresetLineIsWarning}" Value="True">
-                                <Setter Property="Background" Value="{DynamicResource SystemFillColorCautionBackgroundBrush}" />
-                            </DataTrigger>
-                        </Style.Triggers>
-                    </Style>
-                </Border.Style>
-                <Grid>
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="Auto" />
-                        <ColumnDefinition Width="*" />
-                    </Grid.ColumnDefinitions>
-                    <TextBlock Text="⚠ 注意:" FontWeight="SemiBold" Margin="0,0,6,0">
-                        <TextBlock.Style>
-                            <Style TargetType="TextBlock">
-                                <Setter Property="Visibility" Value="Collapsed" />
-                                <Style.Triggers>
-                                    <DataTrigger Binding="{Binding PresetLineIsWarning}" Value="True">
-                                        <Setter Property="Visibility" Value="Visible" />
-                                    </DataTrigger>
-                                </Style.Triggers>
-                            </Style>
-                        </TextBlock.Style>
-                    </TextBlock>
-                    <TextBlock Grid.Column="1" Text="{Binding PresetLine}" TextWrapping="Wrap" FontSize="12" LineHeight="18" />
-                </Grid>
             </Border>
 
             <TextBlock Text="パスワード" Style="{StaticResource SectionLabel}" />
@@ -226,6 +187,79 @@
                 </TextBlock.Style>
             </TextBlock>
 
+            <!-- The kinds of archive, written as what they make. Without a password the compatible card is gone and a hint takes its place in the heading. -->
+            <Grid Margin="0,14,0,5">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <TextBlock Text="書庫の種類" Style="{StaticResource SectionLabel}" Margin="0" />
+                <TextBlock Grid.Column="1" Style="{StaticResource Hint}" Text="{Binding PresetHint}" TextAlignment="Right"
+                           VerticalAlignment="Center" FontSize="11" Margin="10,0,0,0" />
+            </Grid>
+
+            <RadioButton GroupName="Preset" Style="{StaticResource CardRadio}"
+                         IsChecked="{Binding Preset, Mode=TwoWay, Converter={StaticResource EnumIs}, ConverterParameter=ZipAes256}">
+                <AutomationProperties.Name>
+                    <MultiBinding StringFormat="{}{0}。{1}">
+                        <Binding Path="AesTitle" />
+                        <Binding Path="AesDescription" />
+                    </MultiBinding>
+                </AutomationProperties.Name>
+                <StackPanel>
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="{Binding AesTitle}" FontWeight="SemiBold" />
+                        <Border Style="{StaticResource Badge}" Visibility="{Binding ShowRecommended, Converter={StaticResource BoolVis}}">
+                            <TextBlock Text="おすすめ" FontSize="11" />
+                        </Border>
+                    </StackPanel>
+                    <TextBlock Text="{Binding AesDescription}" Style="{StaticResource Hint}" Margin="0,2,0,0" />
+                </StackPanel>
+            </RadioButton>
+            <!-- The hide-names check sits under the card it works on. -->
+            <StackPanel Margin="28,-2,0,6" Visibility="{Binding CanHideNames, Converter={StaticResource BoolVis}}">
+                <CheckBox Content="ファイル名を隠す (ZIP を二重にする)" IsChecked="{Binding HideNames, Mode=TwoWay}"
+                          AutomationProperties.Name="ファイル名を隠す (ZIP を二重にする)" />
+                <TextBlock Style="{StaticResource Hint}" Margin="28,0,0,0" Text="中のファイル名が見えなくなります。相手は 2 回展開します。" />
+            </StackPanel>
+
+            <RadioButton GroupName="Preset" Style="{StaticResource CardRadio}"
+                         Visibility="{Binding ShowCompatibleCard, Converter={StaticResource BoolVis}}"
+                         IsChecked="{Binding Preset, Mode=TwoWay, Converter={StaticResource EnumIs}, ConverterParameter=ZipCompatible}">
+                <AutomationProperties.Name>
+                    <MultiBinding StringFormat="{}{0}。{1}。注意: {2}">
+                        <Binding Path="CompatTitle" />
+                        <Binding Path="CompatDescription" />
+                        <Binding Path="CompatWarning" />
+                    </MultiBinding>
+                </AutomationProperties.Name>
+                <StackPanel>
+                    <TextBlock Text="{Binding CompatTitle}" FontWeight="SemiBold" />
+                    <TextBlock Text="{Binding CompatDescription}" Style="{StaticResource Hint}" Margin="0,2,0,0" />
+                    <!-- Shown whether or not the card is chosen, so the user learns it before choosing. A mark and the word, so color is never the only signal. -->
+                    <Border Style="{StaticResource BannerWarn}" Margin="0,6,0,0" Padding="8,5">
+                        <TextBlock FontSize="12" TextWrapping="Wrap">
+                            <Run Text="⚠ 注意:" FontWeight="SemiBold" />
+                            <Run Text="{Binding CompatWarning, Mode=OneWay}" />
+                        </TextBlock>
+                    </Border>
+                </StackPanel>
+            </RadioButton>
+
+            <RadioButton GroupName="Preset" Style="{StaticResource CardRadio}"
+                         IsChecked="{Binding Preset, Mode=TwoWay, Converter={StaticResource EnumIs}, ConverterParameter=SevenZip}">
+                <AutomationProperties.Name>
+                    <MultiBinding StringFormat="{}{0}。{1}">
+                        <Binding Path="SevenTitle" />
+                        <Binding Path="SevenDescription" />
+                    </MultiBinding>
+                </AutomationProperties.Name>
+                <StackPanel>
+                    <TextBlock Text="{Binding SevenTitle}" FontWeight="SemiBold" />
+                    <TextBlock Text="{Binding SevenDescription}" Style="{StaticResource Hint}" Margin="0,2,0,0" />
+                </StackPanel>
+            </RadioButton>
+
             <TextBlock Text="保存先" Style="{StaticResource SectionLabel}" />
             <Grid>
                 <Grid.ColumnDefinitions>
@@ -244,32 +278,18 @@
                         AutomationProperties.Name="保存先を変更" />
             </Grid>
 
-            <Expander x:Name="Details" Header="詳しい設定" AutomationProperties.Name="詳しい設定" Margin="0,16,0,0">
-                    <StackPanel Margin="0,8,12,0">
-                        <CheckBox Content="ファイル名を隠す (ZIP を二重にする)" IsChecked="{Binding HideNames, Mode=TwoWay}"
-                                  IsEnabled="{Binding CanHideNames}" AutomationProperties.Name="ファイル名を隠す (ZIP を二重にする)">
-                            <CheckBox.Style>
-                                <Style TargetType="CheckBox" BasedOn="{StaticResource {x:Type CheckBox}}">
-                                    <Setter Property="Visibility" Value="Collapsed" />
-                                    <Style.Triggers>
-                                        <DataTrigger Binding="{Binding ShowHideNamesOption}" Value="True">
-                                            <Setter Property="Visibility" Value="Visible" />
-                                        </DataTrigger>
-                                    </Style.Triggers>
-                                </Style>
-                            </CheckBox.Style>
-                        </CheckBox>
-                        <TextBlock Style="{StaticResource Hint}" Margin="0,12,0,0"
-                                   Text="TNDZip は、7-Zip (www.7-zip.org) の 7z.exe と 7z.dll を使っています。7-Zip は GNU LGPL で配布されています。一部のコードには BSD ライセンスと unRAR の制限が付きます。" />
-                        <TextBlock Margin="0,6,0,0" FontSize="12">
-                            <Hyperlink Click="OnOpenLicense" AutomationProperties.Name="ライセンスを開く">ライセンスを開く</Hyperlink>
-                        </TextBlock>
-                    </StackPanel>
-            </Expander>
-            <Button Content="作成" IsDefault="True" Padding="26,7" HorizontalAlignment="Right" Margin="0,12,0,0"
-                    Style="{StaticResource AccentButtonStyle}" Command="{Binding CreateCommand}"
-                    AutomationProperties.Name="作成" />
         </StackPanel>
+        </ScrollViewer>
+            <Grid Grid.Row="1" Margin="0,12,0,0">
+                <Button Content="このアプリについて" Click="OnAbout" HorizontalAlignment="Left" VerticalAlignment="Center"
+                        Background="Transparent" BorderThickness="0" FontSize="12" Padding="6,4"
+                        Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                        AutomationProperties.Name="このアプリについて" />
+                <Button Content="作成" IsDefault="True" Padding="26,7" HorizontalAlignment="Right"
+                        Style="{StaticResource AccentButtonStyle}" Command="{Binding CreateCommand}"
+                        AutomationProperties.Name="作成" />
+            </Grid>
+        </Grid>
 
         <!-- Stage Working -->
         <StackPanel Visibility="{Binding Stage, Converter={StaticResource EnumIs}, ConverterParameter=Working}">

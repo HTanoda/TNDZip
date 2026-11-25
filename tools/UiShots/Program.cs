@@ -66,7 +66,7 @@ static class Program
         // Closing one shot window must not end the application (the default stops it when the last window closes).
         var app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
 #pragma warning disable WPF0001
-        app.ThemeMode = ThemeMode.System;
+        app.ThemeMode = ThemeMode.Light; // same as App.xaml: the app is light only
 #pragma warning restore WPF0001
         app.Resources.MergedDictionaries.Add(new ResourceDictionary
         {
@@ -140,27 +140,54 @@ static class Program
             Shoot(w, "create-password-error");
             CloseCreate(w, vm);
 
-            // 6 create-details
+            // 6 create-hide-names: the strong ZIP is chosen and a password is in, so the hide-names check shows under its card
             vm = NewVm();
             vm.AddPaths(three);
             vm.GenerateCommand.Execute(null);
+            vm.HideNames = true;
             w = ShowCreate(vm);
-            ((Expander)w.FindName("Details")).IsExpanded = true;
-            Shoot(w, "create-details");
+            Shoot(w, "create-hide-names");
             CloseCreate(w, vm);
 
-            // create-details-compat / create-details-7z (extra): the hide-names check must not be shown for these two
-            foreach (var (preset, shot) in new[] { (ArchivePreset.ZipCompatible, "create-details-compat"), (ArchivePreset.SevenZip, "create-details-7z") })
-            {
-                vm = NewVm();
-                vm.AddPaths(three);
-                vm.GenerateCommand.Execute(null);
-                vm.Preset = preset;
-                w = ShowCreate(vm);
-                ((Expander)w.FindName("Details")).IsExpanded = true;
-                Shoot(w, shot);
-                CloseCreate(w, vm);
-            }
+            // create-no-password: two cards, the hint in the heading, no hide-names check
+            vm = NewVm();
+            vm.AddPaths(three);
+            w = ShowCreate(vm);
+            Shoot(w, "create-no-password");
+            CloseCreate(w, vm);
+
+            // create-sevenzip: 7z chosen, no hide-names check
+            vm = NewVm();
+            vm.AddPaths(three);
+            vm.GenerateCommand.Execute(null);
+            vm.Preset = ArchivePreset.SevenZip;
+            w = ShowCreate(vm);
+            Shoot(w, "create-sevenzip");
+            CloseCreate(w, vm);
+
+            // create-small-screen: the window is capped at 620 dip, so the middle scrolls and the bottom row stays in view
+            vm = NewVm();
+            vm.AddPaths(three);
+            vm.GenerateCommand.Execute(null);
+            vm.HideNames = true;
+            w = ShowCreate(vm, 620);
+            Shoot(w, "create-small-screen");
+            CloseCreate(w, vm);
+
+            // create-many-files: the list scrolls by itself and the window stays inside the work area
+            vm = NewVm();
+            vm.AddPaths(Enumerable.Range(1, 30).Select(i => Fake($"many\\sample-file-{i:00}.txt", 1000 + i)));
+            vm.GenerateCommand.Execute(null);
+            w = ShowCreate(vm);
+            Shoot(w, "create-many-files");
+            if (w.ActualHeight > SystemParameters.WorkArea.Height) return Fail($"create-many-files is taller than the work area ({w.ActualHeight})");
+            CloseCreate(w, vm);
+
+            // about (the window is opened with Show here, never ShowDialog)
+            var about = new AboutWindow();
+            Isolate(about);
+            Shoot(about, "about");
+            about.Close();
 
             // create-no-output (extra): the destination could not be decided
             vm = NewVm();
@@ -258,9 +285,10 @@ static class Program
         return 1;
     }
 
-    static CreateWindow ShowCreate(CreateViewModel vm)
+    static CreateWindow ShowCreate(CreateViewModel vm, double? maxHeight = null)
     {
         var w = new CreateWindow(vm);
+        if (maxHeight is { } m) w.MaxHeight = m; // the window sets its own cap in its constructor; this replaces it before it is shown
         Isolate(w);
         return w;
     }

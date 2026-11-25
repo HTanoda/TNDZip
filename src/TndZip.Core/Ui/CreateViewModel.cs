@@ -51,20 +51,19 @@ public partial class CreateViewModel : ObservableObject
     public event Action<IReadOnlyList<string>>? PathsRejected;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ShowHideNamesOption), nameof(CanHideNames), nameof(PresetLine), nameof(PresetLineIsWarning))]
+    [NotifyPropertyChangedFor(nameof(CanHideNames))]
     ArchivePreset preset = ArchivePreset.ZipAes256;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasPassword), nameof(CanHideNames), nameof(Strength),
-        nameof(PasswordError), nameof(PresetLine), nameof(PresetLineIsWarning))]
+    [NotifyPropertyChangedFor(nameof(HasPassword), nameof(CanHideNames), nameof(Strength), nameof(PasswordError),
+        nameof(ShowCompatibleCard), nameof(ShowRecommended), nameof(PresetHint),
+        nameof(AesTitle), nameof(AesDescription), nameof(SevenTitle), nameof(SevenDescription))]
     [NotifyCanExecuteChangedFor(nameof(CreateCommand), nameof(CopyPasswordCommand))]
     string password = "";
 
     [ObservableProperty] bool passwordVisible;
 
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(PresetLine))]
-    bool hideNames;
+    [ObservableProperty] bool hideNames;
 
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(CreateCommand))]
@@ -80,10 +79,19 @@ public partial class CreateViewModel : ObservableObject
     [ObservableProperty] string errorMessage = "";
 
     public bool HasPassword => Password.Length > 0;
-    public bool ShowHideNamesOption => Preset == ArchivePreset.ZipAes256;
-    public bool CanHideNames => HasPassword && ShowHideNamesOption;
-    public string PresetLine => AdviceText.PresetLine(Preset, HasPassword, HideNames);
-    public bool PresetLineIsWarning => AdviceText.PresetLineIsWarning(Preset, HasPassword);
+    public bool CanHideNames => HasPassword && Preset == ArchivePreset.ZipAes256;
+
+    // Card texts for the "archive kind" cards. The compatible card only exists with a password, so its texts do not depend on it.
+    public string AesTitle => AdviceText.CardTitle(ArchivePreset.ZipAes256, HasPassword);
+    public string AesDescription => AdviceText.CardDescription(ArchivePreset.ZipAes256, HasPassword);
+    public string CompatTitle => AdviceText.CardTitle(ArchivePreset.ZipCompatible, true);
+    public string CompatDescription => AdviceText.CardDescription(ArchivePreset.ZipCompatible, true);
+    public string CompatWarning => AdviceText.CardWarning(ArchivePreset.ZipCompatible, true) ?? "";
+    public string SevenTitle => AdviceText.CardTitle(ArchivePreset.SevenZip, HasPassword);
+    public string SevenDescription => AdviceText.CardDescription(ArchivePreset.SevenZip, HasPassword);
+    public bool ShowCompatibleCard => HasPassword;
+    public bool ShowRecommended => HasPassword;
+    public string PresetHint => HasPassword ? "" : AdviceText.NoPasswordHint;
     public PasswordStrength Strength => PasswordRules.Strength(Password);
 
     public string? PasswordError =>
@@ -91,7 +99,12 @@ public partial class CreateViewModel : ObservableObject
         : Password.Length is > 0 and < 8 ? "短いパスワードは解析されます。"
         : null;
 
-    partial void OnPasswordChanged(string value) => DropHideNamesIfUnavailable();
+    partial void OnPasswordChanged(string value)
+    {
+        // Without a password both ZIP kinds make the same plain ZIP, and the compatible card is gone.
+        if (value.Length == 0 && Preset == ArchivePreset.ZipCompatible) Preset = ArchivePreset.ZipAes256;
+        DropHideNamesIfUnavailable();
+    }
 
     partial void OnPresetChanged(ArchivePreset value)
     {

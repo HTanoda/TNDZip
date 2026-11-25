@@ -63,7 +63,7 @@ public sealed class CreateViewModelTests : IDisposable
     }
 
     [Fact]
-    public void PresetChange_UpdatesLineAndExtension()
+    public void PresetChange_UpdatesCardsAndExtension()
     {
         vm.AddPaths([MakeFile("report.txt")]);
         vm.Password = "Abcd-1234-efgh";
@@ -73,9 +73,72 @@ public sealed class CreateViewModelTests : IDisposable
         vm.Preset = ArchivePreset.SevenZip;
 
         Assert.EndsWith(".7z", vm.OutputPath);
-        Assert.Equal(AdviceText.PresetLine(ArchivePreset.SevenZip, true, false), vm.PresetLine);
+        Assert.Equal("7z (AES-256、ファイル名も隠す)", vm.SevenTitle);
         Assert.False(vm.CanHideNames);
         Assert.False(vm.HideNames);
+    }
+
+    [Fact]
+    public void CompatibleCard_IsShownOnlyWithPassword()
+    {
+        Assert.False(vm.ShowCompatibleCard);
+        Assert.False(vm.ShowRecommended);
+        vm.Password = "Abcd-1234-efgh";
+        Assert.True(vm.ShowCompatibleCard);
+        Assert.True(vm.ShowRecommended);
+        vm.Password = "";
+        Assert.False(vm.ShowCompatibleCard);
+        Assert.False(vm.ShowRecommended);
+    }
+
+    [Fact]
+    public void ClearingPassword_WhileCompatible_SwitchesToAes256()
+    {
+        vm.AddPaths([MakeFile("report.txt")]);
+        vm.Password = "Abcd-1234-efgh";
+        vm.Preset = ArchivePreset.ZipCompatible;
+
+        vm.Password = "";
+        Assert.Equal(ArchivePreset.ZipAes256, vm.Preset);
+        Assert.EndsWith(".zip", vm.OutputPath);
+
+        vm.Password = "Abcd-1234-efgh";
+        Assert.Equal(ArchivePreset.ZipAes256, vm.Preset);
+    }
+
+    [Fact]
+    public void ClearingPassword_WhileSevenZip_KeepsSevenZip()
+    {
+        vm.Password = "Abcd-1234-efgh";
+        vm.Preset = ArchivePreset.SevenZip;
+        vm.Password = "";
+        Assert.Equal(ArchivePreset.SevenZip, vm.Preset);
+    }
+
+    [Fact]
+    public void CardTexts_FollowPassword()
+    {
+        var changed = new List<string?>();
+        vm.PropertyChanged += (_, e) => changed.Add(e.PropertyName);
+
+        Assert.Equal("ZIP", vm.AesTitle);
+        Assert.Equal("パスワードなし。どのパソコンでも開けます。", vm.AesDescription);
+        Assert.Equal("7z", vm.SevenTitle);
+        Assert.Equal("パスワードなし。サイズが小さくなります。相手は 7-Zip などが必要です。", vm.SevenDescription);
+        Assert.Equal(AdviceText.NoPasswordHint, vm.PresetHint);
+
+        vm.Password = "Abcd-1234-efgh";
+
+        Assert.Equal("強い暗号の ZIP (AES-256)", vm.AesTitle);
+        Assert.Equal("相手は 7-Zip などの展開ソフトで開きます。Windows の「すべて展開」では開けません。", vm.AesDescription);
+        Assert.Equal("7z (AES-256、ファイル名も隠す)", vm.SevenTitle);
+        Assert.Equal("いちばん安全で、サイズも小さくなります。相手は 7-Zip などが必要です。", vm.SevenDescription);
+        Assert.Equal("", vm.PresetHint);
+        Assert.Equal("どのパソコンでも開ける ZIP", vm.CompatTitle);
+        Assert.Equal("暗号が弱く、解析されるおそれがあります。", vm.CompatWarning);
+        foreach (var n in new[] { nameof(vm.AesTitle), nameof(vm.AesDescription), nameof(vm.SevenTitle), nameof(vm.SevenDescription),
+                     nameof(vm.PresetHint), nameof(vm.ShowCompatibleCard), nameof(vm.ShowRecommended) })
+            Assert.Contains(n, changed);
     }
 
     [Fact]

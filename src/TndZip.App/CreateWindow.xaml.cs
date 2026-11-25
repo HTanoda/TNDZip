@@ -16,6 +16,8 @@ public partial class CreateWindow : Window
     {
         this.vm = vm;
         InitializeComponent();
+        // Never taller than the work area: the middle of the Input stage scrolls instead. The check harness sets its own value after construction.
+        MaxHeight = SystemParameters.WorkArea.Height;
         // The design says the password is typed in plain sight by default; "隠す" masks it.
         vm.PasswordVisible = true;
         DataContext = vm;
@@ -85,5 +87,5 @@ public partial class CreateWindow : Window
 
     void OnCloseClick(object sender, RoutedEventArgs e) => Close();
 
-    void OnOpenLicense(object sender, RoutedEventArgs e) => WpfUiServices.OpenLicense();
+    void OnAbout(object sender, RoutedEventArgs e) => new AboutWindow { Owner = this }.ShowDialog();
 }
