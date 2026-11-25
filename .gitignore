@@ -14,3 +14,6 @@ logs/
 
 # local worktrees
 .worktrees/
+
+# archives received from the office for reproducing problems (third-party and real content; never commit)
+/sample/

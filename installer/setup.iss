@@ -13,7 +13,7 @@
 
 #define MyAppName       "TNDZip"
 #define MyAppSlug       "tndzip"
-#define MyAppVersion    "0.1.0"
+#define MyAppVersion    "0.1.1"
 #define MyAppPublisher  "HIROKI TANODA (TND)"
 #define MyAppCopyright  "Copyright (c) 2026 HIROKI TANODA (TND). All rights reserved."
 #define MyAppExeName    "TndZip.exe"
