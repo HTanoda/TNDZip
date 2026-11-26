@@ -151,6 +151,90 @@ public sealed class CreateViewModelTests : IDisposable
         vm.AddPaths([MakeFile("other.txt")]); // would re-derive the default name if the choice were lost
         vm.Preset = ArchivePreset.SevenZip;
         Assert.Equal(dir.File("custom.7z"), vm.OutputPath);
+        Assert.Equal("custom", vm.OutputName);
+    }
+
+    [Fact]
+    public void OutputName_FollowsTheDefault_WithoutTheExtension()
+    {
+        vm.AddPaths([MakeFile("report.txt")]);
+        Assert.Equal("report", vm.OutputName);
+        Assert.Equal(".zip", vm.OutputExtension);
+        Assert.True(vm.HasOutput);
+        vm.Preset = ArchivePreset.SevenZip;
+        Assert.Equal(".7z", vm.OutputExtension);
+    }
+
+    [Fact]
+    public void OutputName_Typed_RenamesInTheSameFolder_AndIsKept()
+    {
+        vm.AddPaths([MakeFile("report.txt")]);
+        vm.OutputName = "for-vendor";
+        Assert.Equal(dir.File("for-vendor.zip"), vm.OutputPath);
+        Assert.Equal("for-vendor", vm.OutputName);
+
+        vm.AddPaths([MakeFile("other.txt")]); // would re-derive the default name if the typed one were lost
+        vm.Preset = ArchivePreset.SevenZip;
+        Assert.Equal(dir.File("for-vendor.7z"), vm.OutputPath);
+        Assert.Equal("for-vendor", vm.OutputName);
+    }
+
+    // The extension typed with the name is not doubled, and spaces around the name do not reach the file.
+    [Theory]
+    [InlineData("for-vendor.zip", "for-vendor.zip")]
+    [InlineData("for-vendor.ZIP", "for-vendor.ZIP")]
+    [InlineData("  for-vendor ", "for-vendor.zip")]
+    [InlineData("v1.2", "v1.2.zip")]
+    [InlineData(".zip", ".zip.zip")]
+    public void OutputName_Typed_GetsTheExtensionOnce(string typed, string expectedFile)
+    {
+        vm.AddPaths([MakeFile("report.txt")]);
+        vm.OutputName = typed;
+        Assert.Equal(dir.File(expectedFile), vm.OutputPath);
+        Assert.Equal(typed, vm.OutputName); // the box keeps what was typed
+    }
+
+    [Theory]
+    [InlineData("", "ファイル名を入力してください。")]
+    [InlineData("   ", "ファイル名を入力してください。")]
+    [InlineData("a/b", "ファイル名に使えない文字があります (\\ / : * ? \" < > |)。")]
+    [InlineData("a:b", "ファイル名に使えない文字があります (\\ / : * ? \" < > |)。")]
+    [InlineData("..\\up", "ファイル名に使えない文字があります (\\ / : * ? \" < > |)。")]
+    public void OutputName_Invalid_BlocksCreate_AndLeavesTheOutputWhereItWas(string typed, string expected)
+    {
+        vm.AddPaths([MakeFile("report.txt")]);
+        Assert.True(vm.CreateCommand.CanExecute(null));
+
+        vm.OutputName = typed;
+        Assert.Equal(expected, vm.OutputNameError);
+        Assert.Equal(expected, vm.CreateBlockedReason);
+        Assert.False(vm.CreateCommand.CanExecute(null));
+        Assert.Equal(dir.File("report.zip"), vm.OutputPath);
+
+        vm.OutputName = "fixed";
+        Assert.Null(vm.OutputNameError);
+        Assert.True(vm.CreateCommand.CanExecute(null));
+        Assert.Equal(dir.File("fixed.zip"), vm.OutputPath);
+    }
+
+    [Fact]
+    public void OutputName_WithoutAnOutput_IsNotAnError()
+    {
+        Assert.False(vm.HasOutput);
+        Assert.Null(vm.OutputNameError);
+        Assert.Equal("圧縮するファイルを追加してください。", vm.CreateBlockedReason);
+    }
+
+    [Fact]
+    public async Task Create_UsesTheTypedName()
+    {
+        vm.AddPaths([MakeFile("report.txt")]);
+        vm.OutputName = "for-vendor";
+        await vm.CreateCommand.ExecuteAsync(null);
+        Assert.Equal(CreateStage.Done, vm.Stage);
+        Assert.Equal("for-vendor.zip", vm.ResultName);
+        Assert.True(File.Exists(dir.File("for-vendor.zip")));
+        Assert.False(File.Exists(dir.File("report.zip")));
     }
 
     [Theory]

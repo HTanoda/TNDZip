@@ -227,6 +227,15 @@ static class Program
             Shoot(w, "create-no-output");
             CloseCreate(w, vm);
 
+            // create-name-error: a typed name that cannot be a file name; the reason takes the line above the box
+            vm = NewVm();
+            vm.AddPaths(three);
+            vm.GenerateCommand.Execute(null);
+            vm.OutputName = "送付/11月分";
+            w = ShowCreate(vm);
+            Shoot(w, "create-name-error");
+            CloseCreate(w, vm);
+
             // 7 create-done (real job on the made-up files)
             vm = NewVm(real: true);
             vm.AddPaths(three);

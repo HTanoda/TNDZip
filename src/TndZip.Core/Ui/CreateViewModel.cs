@@ -24,6 +24,7 @@ public partial class CreateViewModel : ObservableObject
     readonly IAppLog log;
     CancellationTokenSource? cts;
     bool outputChosen;
+    bool syncingOutput;
     bool leftInputRaised;
     string archivePath = "";
     string createdPassword = "";
@@ -54,7 +55,7 @@ public partial class CreateViewModel : ObservableObject
     public event Action<IReadOnlyList<string>>? PathsRejected;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(CanHideNames), nameof(CreateLabel))]
+    [NotifyPropertyChangedFor(nameof(CanHideNames), nameof(CreateLabel), nameof(OutputExtension))]
     ArchivePreset preset = ArchivePreset.ZipAes256;
 
     [ObservableProperty]
@@ -69,9 +70,48 @@ public partial class CreateViewModel : ObservableObject
     [ObservableProperty] bool hideNames;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(CreateBlockedReason))]
+    [NotifyPropertyChangedFor(nameof(CreateBlockedReason), nameof(HasOutput), nameof(OutputNameError))]
     [NotifyCanExecuteChangedFor(nameof(CreateCommand))]
     string outputPath = "";
+
+    /// <summary>The archive's name without its extension, as typed in the box. A usable name moves OutputPath within its folder;
+    /// an unusable one leaves OutputPath where it was and blocks Create (OutputNameError).</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CreateBlockedReason), nameof(OutputNameError))]
+    [NotifyCanExecuteChangedFor(nameof(CreateCommand))]
+    string outputName = "";
+
+    public string OutputExtension => PresetArgs.Extension(Preset);
+
+    /// <summary>False while no destination is decided (no inputs, or the default could not be worked out): there is no folder to name a file in.</summary>
+    public bool HasOutput => OutputPath.Length > 0;
+
+    public string? OutputNameError =>
+        !HasOutput ? null
+        : string.IsNullOrWhiteSpace(OutputName) ? "ファイル名を入力してください。"
+        : OutputName.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 ? "ファイル名に使えない文字があります (\\ / : * ? \" < > |)。"
+        : null;
+
+    partial void OnOutputPathChanged(string value)
+    {
+        if (syncingOutput) return;
+        syncingOutput = true;
+        OutputName = value.Length == 0 ? "" : Path.GetFileNameWithoutExtension(value);
+        syncingOutput = false;
+    }
+
+    partial void OnOutputNameChanged(string value)
+    {
+        if (syncingOutput || OutputNameError is not null || !HasOutput) return;
+        var name = value.Trim();
+        // "report.zip" typed in full is taken as it is, not made "report.zip.zip".
+        if (!name.EndsWith(OutputExtension, StringComparison.OrdinalIgnoreCase) || name.Length == OutputExtension.Length)
+            name += OutputExtension;
+        outputChosen = true; // a typed name is a choice, like one made in the dialog: later inputs do not rename it
+        syncingOutput = true;
+        OutputPath = Path.Combine(Path.GetDirectoryName(OutputPath)!, name);
+        syncingOutput = false;
+    }
 
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(CreateCommand), nameof(CopyPasswordCommand))]
@@ -104,7 +144,7 @@ public partial class CreateViewModel : ObservableObject
         Items.Count == 0 ? "圧縮するファイルを追加してください。"
         : !PasswordRules.IsAllowed(Password) ? "パスワードに使えない文字があります。"
         : OutputPath.Length == 0 ? "保存先を選んでください。"
-        : null;
+        : OutputNameError;
 
     public bool HasPassword => Password.Length > 0;
     public bool CanHideNames => HasPassword && Preset == ArchivePreset.ZipAes256;
@@ -244,7 +284,7 @@ public partial class CreateViewModel : ObservableObject
     }
 
     bool CanCreate() =>
-        Stage == CreateStage.Input && Items.Count > 0 && OutputPath.Length > 0 && PasswordRules.IsAllowed(Password);
+        Stage == CreateStage.Input && Items.Count > 0 && OutputPath.Length > 0 && OutputNameError is null && PasswordRules.IsAllowed(Password);
 
     [RelayCommand(CanExecute = nameof(CanCreate))]
     async Task CreateAsync()

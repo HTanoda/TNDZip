@@ -19,22 +19,18 @@ public sealed class EnumIs : IValueConverter
         value is true ? Enum.Parse(targetType, (string)parameter) : Binding.DoNothing;
 }
 
-/// <summary>Splits a path for display: "name" is the file name, "folder" is the folder, "short" is the whole path.
-/// The last two leave out the middle when long (the column counts fit the windows' widths). Empty path gives an explanation on the "name" line.</summary>
+/// <summary>A path for display: "folder" is the file's folder, "short" is the whole path.
+/// Both leave out the middle when long (the column counts fit the windows' widths). Empty path gives an explanation in place of the folder.</summary>
 public sealed class PathPart : IValueConverter
 {
     public object Convert(object value, Type targetType, object parameter, CultureInfo culture)
     {
         var path = value as string ?? "";
-        // No destination could be decided: say so on the first line instead of leaving both lines blank.
-        // (Short enough for the band at the bottom of the create window, under its "保存先" label.)
-        if (path.Length == 0) return (string)parameter == "name" ? "「変更…」で選んでください。" : "";
-        return (string)parameter switch
-        {
-            "name" => Path.GetFileName(path),
-            "short" => PathText.MiddleEllipsis(path, 44),
-            _ => PathText.MiddleEllipsis(Path.GetDirectoryName(path) ?? "", 34),
-        };
+        // No destination could be decided: say what to do instead of leaving the line after "保存先" blank.
+        if (path.Length == 0) return (string)parameter == "folder" ? "「変更…」で選んでください。" : "";
+        return (string)parameter == "short"
+            ? PathText.MiddleEllipsis(path, 44)
+            : PathText.MiddleEllipsis(Path.GetDirectoryName(path) ?? "", 60);
     }
 
     public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture) =>

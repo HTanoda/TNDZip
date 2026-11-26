@@ -359,8 +359,9 @@
         </StackPanel>
         </ScrollViewer>
             <!-- One band for where the archive goes and the button that makes it. Its line runs from edge to edge of the window (the margin undoes the window's own),
-                 and its right part lines up with the right column. Declared before the link, so Tab goes "変更…", the create button, then "このアプリについて". -->
-            <Border Grid.Row="1" Margin="-24,20,-24,-24" Padding="24,14,24,16" BorderThickness="0,1,0,0"
+                 and its right part lines up with the right column. Declared before the link, so Tab goes the file name, "変更…", the create button, then "このアプリについて".
+                 The band is 12 closer to the columns and 6 tighter inside than the layout's figures, which pays for the box being taller than the line of text it replaced. -->
+            <Border Grid.Row="1" Margin="-24,12,-24,-24" Padding="24,12,24,12" BorderThickness="0,1,0,0"
                     BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}">
                 <Grid>
                     <Grid.ColumnDefinitions>
@@ -369,28 +370,67 @@
                         <ColumnDefinition Width="508" />
                     </Grid.ColumnDefinitions>
                     <Grid Grid.Column="2">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="Auto" />
                             <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
-                        <!-- The file name, then the folder small on the same line with its middle left out when long. A long name takes the room first; the whole path is in the tooltip. -->
-                        <StackPanel VerticalAlignment="Center" ToolTip="{Binding OutputPath}">
-                            <TextBlock Text="保存先" Style="{StaticResource Hint}" />
-                            <TextBlock TextTrimming="CharacterEllipsis" AutomationProperties.Name="{Binding OutputPath, StringFormat=保存先: {0}}">
-                                <Run Text="{Binding OutputPath, Mode=OneWay, Converter={StaticResource PathPart}, ConverterParameter=name}" /><Run Text="  " /><Run FontSize="12" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Text="{Binding OutputPath, Mode=OneWay, Converter={StaticResource PathPart}, ConverterParameter=folder}" />
+                        <!-- Above the box: the folder the archive goes into, its middle left out when long (the whole path is in the tooltip).
+                             While the typed name cannot be used, the reason takes this line, so nothing moves. -->
+                        <Grid Grid.ColumnSpan="4" MinHeight="16" Margin="0,0,0,4">
+                            <TextBlock TextTrimming="CharacterEllipsis" ToolTip="{Binding OutputPath}"
+                                       AutomationProperties.Name="{Binding OutputPath, StringFormat=保存先: {0}}">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock" BasedOn="{StaticResource Hint}">
+                                        <Setter Property="Visibility" Value="Collapsed" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding OutputNameError}" Value="{x:Null}">
+                                                <Setter Property="Visibility" Value="Visible" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                                <Run Text="保存先" /><Run Text="  " /><Run Text="{Binding OutputPath, Mode=OneWay, Converter={StaticResource PathPart}, ConverterParameter=folder}" />
                             </TextBlock>
-                        </StackPanel>
-                        <Button Grid.Column="1" Content="変更…" Margin="12,0,0,0" VerticalAlignment="Center" Command="{Binding ChangeOutputCommand}"
-                                AutomationProperties.Name="保存先を変更" />
+                            <StackPanel Orientation="Horizontal">
+                                <StackPanel.Style>
+                                    <Style TargetType="StackPanel">
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding OutputNameError}" Value="{x:Null}">
+                                                <Setter Property="Visibility" Value="Collapsed" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </StackPanel.Style>
+                                <TextBlock Style="{StaticResource Icon}" Text="&#xE7BA;" FontSize="14" Margin="0,1,6,0" VerticalAlignment="Top"
+                                           Foreground="{DynamicResource SystemFillColorCriticalBrush}" />
+                                <TextBlock Text="{Binding OutputNameError}" FontSize="12"
+                                           Foreground="{DynamicResource SystemFillColorCriticalBrush}" />
+                            </StackPanel>
+                        </Grid>
+                        <!-- The name is typed here; the extension follows the kind of archive, so it stands outside the box. -->
+                        <TextBox Grid.Row="1" VerticalAlignment="Center" MaxLength="200" IsEnabled="{Binding HasOutput}"
+                                 Text="{Binding OutputName, UpdateSourceTrigger=PropertyChanged}"
+                                 AutomationProperties.Name="保存するファイル名 (拡張子を除く)"
+                                 AutomationProperties.HelpText="{Binding OutputNameError}" />
+                        <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding OutputExtension}" Margin="6,0,0,0" VerticalAlignment="Center"
+                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                        <Button Grid.Row="1" Grid.Column="2" Content="変更…" Margin="12,0,0,0" VerticalAlignment="Center" Command="{Binding ChangeOutputCommand}"
+                                ToolTip="保存するフォルダーを変える" AutomationProperties.Name="保存先を変更" />
                         <!-- Says what it makes. While it cannot run, the tooltip says why. -->
-                        <Button Grid.Column="2" Content="{Binding CreateLabel}" IsDefault="True" MinWidth="120" Padding="16,5,16,6" Margin="12,0,0,0"
+                        <Button Grid.Row="1" Grid.Column="3" Content="{Binding CreateLabel}" IsDefault="True" MinWidth="120" Padding="16,5,16,6" Margin="12,0,0,0"
                                 VerticalAlignment="Center" Style="{StaticResource AccentButtonStyle}" Command="{Binding CreateCommand}"
                                 ToolTip="{Binding CreateBlockedReason}" ToolTipService.ShowOnDisabled="True"
                                 AutomationProperties.Name="{Binding CreateLabel}"
                                 AutomationProperties.HelpText="{Binding CreateBlockedReason}" />
                     </Grid>
-                    <TextBlock HorizontalAlignment="Left" VerticalAlignment="Center">
+                    <!-- On the line of the box and the buttons (32 high), not in the middle of the band. -->
+                    <TextBlock HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="0,0,0,7">
                         <Hyperlink Click="OnAbout" TextDecorations="{x:Null}" Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}"
                                    AutomationProperties.Name="このアプリについて">このアプリについて</Hyperlink>
                     </TextBlock>
