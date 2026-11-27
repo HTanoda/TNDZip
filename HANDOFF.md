@@ -6,6 +6,8 @@
 - インストーラーは `dist\tndzip-setup-0.1.4.exe` (47,154,579 バイト、2026-11-27 21:26。`master` のコミット `db3c61f` の状態から作った。`TndZip.exe` の製品バージョンに、このコミットの番号が入っていることを確かめた)。同梱の 7-Zip は 26.06。`installer\build.ps1` が通った (テスト 228 件、Release。ISCC の警告は無い)。
 - **0.1.4 の `TndZip.exe` とインストーラーは、実行していない。** 下の「確かめていないこと」が残っている。
 - ユーザーの指示 (2026-11-27。「提案をすべて実行して」) で、`master` に 4 つのコミットを入れた: ライセンス = `25b1cd1`、README.html と文書 = `18ab9fe`、同梱と「使い方を開く」とログの 1 行 = `5ffb421`、版 = `db3c61f`。同じ日に、ユーザーの指示で、GitHub の公開のリポジトリ `HTanoda/TNDZip` を `origin` に登録し、`master` を push した (`6d0014b` まで。届いたことを、リモートの番号で確かめた)。`feedback-1`〜`feedback-3` のブランチは push していない。下の節の「リモートは無い」は、それぞれの時点のこと。
+- 同じ日に、ユーザーの指示で、GitHub の Releases に `v0.1.4` を作り、`tndzip-setup-0.1.4.exe` を置いた (タグは `db3c61f`。置いた物の大きさと SHA-256 が、`dist` のファイルと同じことを確かめた。SHA-256 は `20411c85…9b8c` で、リリースの説明に全部を書いてある)。リリースの説明は Claude が書いた。インストーラーを実行していないことは、説明には書いていない。
+- 同じ日に、ユーザーの指示で、`README.md` に画面の写し 3 枚 (`docs/readme/` の、作る窓、作成の結果、展開のパスワード) と、Releases への案内を入れた。
 - `README.html` と `docs/readme/` は、`TndZip.App.csproj` が出力に入れる (インストール先では `README.html` と `docs\readme\`)。「このアプリについて」の窓の「使い方を開く」が、既定のブラウザーで開く。`installer\build.ps1` の同梱確認に、`README.html` と `docs\readme\create-items.png` を足した。
 - 起動のたびに、ログに「起動しました: TNDZip 0.1.4+(コミットの番号)」と書く (`Program.cs`)。理由は、下の「本番機のログ」。複数選択で後から起動して、パスを渡して終わるプロセスは、書かない。
 - 確かめたこと: テスト 228 件が通る (Debug と Release)。publish の出力に、`README.html`、`docs\readme\` の 5 ファイル、`licenses\` の 5 ファイルが在る。画面外で撮った「このアプリについて」の PNG で、「使い方を開く」と「TNDZip のライセンスを開く」が 1 行に収まっている。
