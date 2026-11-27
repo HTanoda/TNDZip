@@ -5,7 +5,7 @@
 - 0.1.4 は、0.1.3 に、MIT のライセンスの表示 (下の節)、同梱した `README.html`、起動のときに版をログへ書く 1 行を足した版である。圧縮と展開の動きは変えていない。いま配る物は、この 0.1.4。
 - インストーラーは `dist\tndzip-setup-0.1.4.exe` (47,154,579 バイト、2026-11-27 21:26。`master` のコミット `db3c61f` の状態から作った。`TndZip.exe` の製品バージョンに、このコミットの番号が入っていることを確かめた)。同梱の 7-Zip は 26.06。`installer\build.ps1` が通った (テスト 228 件、Release。ISCC の警告は無い)。
 - **0.1.4 の `TndZip.exe` とインストーラーは、実行していない。** 下の「確かめていないこと」が残っている。
-- ユーザーの指示 (2026-11-27。「提案をすべて実行して」) で、`master` に 4 つのコミットを入れた: ライセンス = `25b1cd1`、README.html と文書 = `18ab9fe`、同梱と「使い方を開く」とログの 1 行 = `5ffb421`、版 = `db3c61f`。リモートは無い (GitHub に空のリポジトリだけ在る。登録も push もしていない)。
+- ユーザーの指示 (2026-11-27。「提案をすべて実行して」) で、`master` に 4 つのコミットを入れた: ライセンス = `25b1cd1`、README.html と文書 = `18ab9fe`、同梱と「使い方を開く」とログの 1 行 = `5ffb421`、版 = `db3c61f`。同じ日に、ユーザーの指示で、GitHub の公開のリポジトリ `HTanoda/TNDZip` を `origin` に登録し、`master` を push した (`6d0014b` まで。届いたことを、リモートの番号で確かめた)。`feedback-1`〜`feedback-3` のブランチは push していない。下の節の「リモートは無い」は、それぞれの時点のこと。
 - `README.html` と `docs/readme/` は、`TndZip.App.csproj` が出力に入れる (インストール先では `README.html` と `docs\readme\`)。「このアプリについて」の窓の「使い方を開く」が、既定のブラウザーで開く。`installer\build.ps1` の同梱確認に、`README.html` と `docs\readme\create-items.png` を足した。
 - 起動のたびに、ログに「起動しました: TNDZip 0.1.4+(コミットの番号)」と書く (`Program.cs`)。理由は、下の「本番機のログ」。複数選択で後から起動して、パスを渡して終わるプロセスは、書かない。
 - 確かめたこと: テスト 228 件が通る (Debug と Release)。publish の出力に、`README.html`、`docs\readme\` の 5 ファイル、`licenses\` の 5 ファイルが在る。画面外で撮った「このアプリについて」の PNG で、「使い方を開く」と「TNDZip のライセンスを開く」が 1 行に収まっている。
@@ -29,7 +29,7 @@
 ## 0.1.4 に入った変更: MIT のライセンスと README.html (2026-11-27)
 
 - この節の変更は、`25b1cd1` と `18ab9fe` で入れた。0.1.3 のインストーラーには入っていない。0.1.4 から入る。
-- ユーザーが決めたこと: ライセンスは MIT にする。あとで GitHub で公開する (空のリポジトリだけ作ってある。リモートは、まだ登録していない)。
+- ユーザーが決めたこと: ライセンスは MIT にする。GitHub で公開する (公開は、上の「0.1.4 の要点」のとおり済んだ)。
 - 足した物: `LICENSE` (MIT)、`THIRD-PARTY-NOTICES.txt` (同梱している 7-Zip、.NET、CommunityToolkit.Mvvm の表示)、`vendor/licenses/` (.NET と CommunityToolkit.Mvvm のライセンスの写し 3 つ)。`TndZip.App.csproj` が、これらを出力の `licenses\` に入れる。`installer\build.ps1` の同梱確認に、`licenses\TNDZip-License.txt` と `licenses\THIRD-PARTY-NOTICES.txt` を足した。
 - 著作権の表記から「All rights reserved.」を外した (`Directory.Build.props`、`README.md`、`installer/setup.iss`、`AboutWindow.xaml`、`tools/make-icon.ps1` の 5 か所)。グローバルのガイド §0 は「All rights reserved.」を付けると定めているので、このプロジェクトの CLAUDE.md に例外として書いた。
 - 「このアプリについて」の窓に、「MIT License で配布しています。」の行と、「TNDZip のライセンスを開く」のボタンを足した (`WpfUiServices.OpenLicense` は、開くファイルの候補を引数で受け取る形にした)。
