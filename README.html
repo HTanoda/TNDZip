@@ -1,0 +1,449 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TNDZip の使い方</title>
+<link rel="icon" href="docs/readme/app.ico">
+<style>
+  :root {
+    color-scheme: light;
+    --ink: #1b1b1f;
+    --sub: #5c5f66;
+    --line: #dfe1e6;
+    --page: #f6f7f9;
+    --card: #ffffff;
+    --accent: #005fb8;
+    --accent-soft: #e8f1fb;
+    --mark: #c8371a;
+    --warn-bg: #fff4ce;
+    --warn-line: #f0d98a;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    background: var(--page);
+    color: var(--ink);
+    font: 16px/1.8 "Segoe UI", "Yu Gothic UI", "Meiryo", sans-serif;
+  }
+  main { max-width: 1000px; margin: 0 auto; padding: 0 24px 80px; }
+  a { color: var(--accent); }
+  code, kbd {
+    font-family: Consolas, "MS Gothic", monospace;
+    font-size: .92em;
+    background: #eceef2;
+    border-radius: 4px;
+    padding: 1px 6px;
+  }
+  kbd { border: 1px solid #c9ccd3; border-bottom-width: 2px; background: #fff; }
+
+  /* 見出しと先頭 */
+  header.top { display: flex; align-items: center; gap: 20px; padding: 48px 0 8px; }
+  header.top img { width: 72px; height: 72px; }
+  header.top h1 { margin: 0; font-size: 2.2rem; line-height: 1.2; letter-spacing: -.01em; }
+  header.top p { margin: 6px 0 0; color: var(--sub); }
+  nav.toc { display: flex; flex-wrap: wrap; gap: 8px; margin: 24px 0 8px; padding: 0; list-style: none; }
+  nav.toc a {
+    display: block; padding: 6px 14px; border-radius: 999px;
+    background: var(--card); border: 1px solid var(--line);
+    text-decoration: none; font-size: .9rem;
+  }
+  nav.toc a:hover { background: var(--accent-soft); border-color: var(--accent); }
+  h2 {
+    margin: 56px 0 16px; padding-bottom: 8px;
+    font-size: 1.55rem; line-height: 1.3; border-bottom: 2px solid var(--ink);
+  }
+  h3 { margin: 32px 0 8px; font-size: 1.15rem; }
+  ul.points { margin: 16px 0; padding: 0; list-style: none; display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); }
+  ul.points li { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; line-height: 1.6; }
+  ul.points b { display: block; }
+
+  /* 手順 */
+  ol.steps { margin: 0; padding: 0; list-style: none; counter-reset: step; }
+  ol.steps > li {
+    counter-increment: step; position: relative;
+    margin: 0 0 20px; padding: 20px 24px 20px 76px;
+    background: var(--card); border: 1px solid var(--line); border-radius: 12px;
+  }
+  ol.steps > li::before {
+    content: counter(step);
+    position: absolute; left: 22px; top: 18px;
+    width: 36px; height: 36px; border-radius: 50%;
+    background: var(--accent); color: #fff;
+    font-weight: 700; font-size: 1.1rem; line-height: 36px; text-align: center;
+  }
+  ol.steps h3 { margin: 0 0 4px; font-size: 1.2rem; line-height: 1.6; }
+  ol.steps p { margin: 4px 0; }
+
+  /* 補足の箱 */
+  .note, .warn { margin: 14px 0; padding: 12px 16px; border-radius: 8px; line-height: 1.7; font-size: .95rem; }
+  .note { background: var(--accent-soft); border: 1px solid #c5dbf3; }
+  .warn { background: var(--warn-bg); border: 1px solid var(--warn-line); }
+  .note b:first-child, .warn b:first-child { margin-right: .4em; }
+
+  /* 図 */
+  figure { margin: 18px 0 6px; }
+  figcaption { margin-top: 8px; color: var(--sub); font-size: .85rem; line-height: 1.6; }
+
+  /* 窓の枠 (画面の写しに付ける) */
+  .win {
+    display: inline-block; max-width: 100%; vertical-align: top;
+    border: 1px solid #b9bcc4; border-radius: 9px; overflow: hidden;
+    background: #f3f3f3; box-shadow: 0 10px 28px rgba(0, 0, 0, .16);
+  }
+  .win .bar { display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 0 0 10px; font-size: 12px; background: #f3f3f3; }
+  .win .bar img { width: 16px; height: 16px; }
+  .win .bar .ctl { margin-left: auto; display: flex; color: #333; }
+  .win .bar .ctl span { width: 44px; text-align: center; font-size: 11px; }
+  .win .shot { position: relative; }
+  .win .shot > img { display: block; max-width: 100%; height: auto; }
+  .pin {
+    position: absolute; transform: translate(-50%, -50%);
+    width: 26px; height: 26px; border-radius: 50%;
+    background: var(--mark); color: #fff; border: 2px solid #fff;
+    box-shadow: 0 1px 4px rgba(0, 0, 0, .4);
+    font-weight: 700; font-size: 14px; line-height: 22px; text-align: center;
+  }
+  ol.legend { margin: 14px 0 0; padding: 0; list-style: none; counter-reset: pin; }
+  ol.legend li { counter-increment: pin; position: relative; padding: 4px 0 4px 38px; line-height: 1.7; }
+  ol.legend li::before {
+    content: counter(pin);
+    position: absolute; left: 0; top: 6px;
+    width: 24px; height: 24px; border-radius: 50%;
+    background: var(--mark); color: #fff;
+    font-weight: 700; font-size: 13px; line-height: 24px; text-align: center;
+  }
+
+  /* 右クリックのメニューの図 */
+  .menus { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; }
+  .menus .arrow { font-size: 1.8rem; color: var(--accent); font-weight: 700; }
+  .menu { width: 290px; font-size: 13px; line-height: 1.3; user-select: none; }
+  .menu .tag { margin: 0 0 6px 2px; font-size: .8rem; font-weight: 700; color: var(--sub); }
+  .menu ul { margin: 0; list-style: none; box-shadow: 0 8px 22px rgba(0, 0, 0, .18); }
+  .menu li { display: flex; align-items: center; gap: 10px; white-space: nowrap; }
+  .menu li .key { margin-left: auto; color: #777; font-size: 12px; }
+  .menu li.dots { color: #999; justify-content: center; letter-spacing: .3em; }
+  .menu li img { width: 16px; height: 16px; }
+  /* Windows 11 のメニュー */
+  .menu.w11 ul { padding: 5px; background: #f9f9f9; border: 1px solid #d0d0d0; border-radius: 8px; }
+  .menu.w11 li { padding: 8px 12px; border-radius: 4px; }
+  /* 従来のメニュー */
+  .menu.old ul { padding: 3px; background: #fff; border: 1px solid #a8a8a8; }
+  .menu.old li { padding: 5px 10px 5px 34px; }
+  .menu.old li.has-icon { padding-left: 8px; }
+  .menu ul li.sep { height: 1px; padding: 0; margin: 4px 0; background: #dcdcdc; }
+  .menu li.hit { position: relative; background: var(--accent-soft); outline: 2px solid var(--mark); outline-offset: -1px; font-weight: 700; }
+  .menu li.hit::after {
+    content: attr(data-label);
+    position: absolute; right: -8px; top: -14px;
+    padding: 2px 9px; border-radius: 999px;
+    background: var(--mark); color: #fff; font-size: 11px; font-weight: 700;
+  }
+
+  /* 表 */
+  .table-wrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; background: var(--card); border: 1px solid var(--line); border-radius: 10px; }
+  th, td { padding: 12px 14px; text-align: left; vertical-align: top; border-bottom: 1px solid var(--line); line-height: 1.6; }
+  thead th { background: #eef0f4; font-size: .9rem; }
+  tbody tr:last-child td { border-bottom: 0; }
+  .pill { display: inline-block; margin-left: 6px; padding: 0 9px; border-radius: 999px; background: var(--accent); color: #fff; font-size: .75rem; font-weight: 700; vertical-align: 2px; }
+  .yes { color: #0b6a0b; font-weight: 700; }
+  .no { color: #a4262c; font-weight: 700; }
+
+  footer { margin-top: 64px; padding-top: 20px; border-top: 1px solid var(--line); color: var(--sub); font-size: .9rem; }
+
+  @media (max-width: 640px) {
+    main { padding: 0 14px 60px; }
+    ol.steps > li { padding: 62px 16px 16px; }
+    ol.steps > li::before { left: 16px; top: 14px; }
+    .menus .arrow { transform: rotate(90deg); width: 100%; text-align: center; }
+    .pin { width: 20px; height: 20px; font-size: 11px; line-height: 16px; }
+  }
+  @media print {
+    body { background: #fff; }
+    nav.toc { display: none; }
+    ol.steps > li, figure, table { break-inside: avoid; }
+    .win, .menu ul { box-shadow: none; }
+  }
+</style>
+</head>
+<body>
+<main>
+
+<header class="top">
+  <img src="docs/readme/app.ico" alt="">
+  <div>
+    <h1>TNDZip の使い方</h1>
+    <p>社外へ送るファイルに、パスワードをかけた ZIP / 7z を作る道具です。書庫の展開もできます。</p>
+  </div>
+</header>
+
+<nav class="toc" aria-label="目次">
+  <a href="#install">入れ方</a>
+  <a href="#create">圧縮する</a>
+  <a href="#extract">展開する</a>
+  <a href="#format">圧縮の形式の選び方</a>
+  <a href="#password">パスワードの決まり</a>
+  <a href="#trouble">うまくいかないとき</a>
+  <a href="#license">ライセンス</a>
+</nav>
+
+<ul class="points">
+  <li><b>右クリックから作れます</b>ファイルやフォルダーを選んで、パスワード付きの ZIP か 7z にまとめます。</li>
+  <li><b>開けることを確かめます</b>作った書庫を、そのパスワードで実際に開けるか確かめてから、完成を知らせます。</li>
+  <li><b>外に出ません</b>インターネットには接続しません。パスワードは保存しません。ログにも書きません。</li>
+</ul>
+
+<!-- ===================================================== -->
+<h2 id="install">入れ方</h2>
+<ol class="steps">
+  <li>
+    <h3>インストーラーを実行する</h3>
+    <p><code>tndzip-setup-（版の番号）.exe</code> をダブルクリックします。</p>
+  </li>
+  <li>
+    <h3>画面の案内に従って進める</h3>
+    <p>管理者権限は要りません。自分のアカウントにだけ入ります。ほかのソフトを入れる必要もありません。</p>
+  </li>
+  <li>
+    <h3>スタートメニューに「TNDZip」ができる</h3>
+    <p>デスクトップのアイコンは、インストールのときにチェックを入れた場合だけできます。</p>
+  </li>
+</ol>
+<p class="note"><b>対象</b>64 ビット版の Windows 11 です。</p>
+
+<!-- ===================================================== -->
+<h2 id="create">圧縮する</h2>
+<ol class="steps">
+  <li>
+    <h3>送りたいファイルやフォルダーを右クリックする</h3>
+    <p>複数を選んでから右クリックしても、1 つの窓にまとまります。</p>
+  </li>
+
+  <li>
+    <h3>「その他のオプションを確認」を押す</h3>
+    <p>Windows 11 では、最初に出るメニューの中に TNDZip の項目がありません。<br>
+       いちばん下の<b>「その他のオプションを確認」</b>を押すと、従来のメニューが開きます。ここが 1 回多くなるところです。</p>
+    <figure>
+      <div class="menus" aria-hidden="true">
+        <div class="menu w11">
+          <p class="tag">最初に出るメニュー</p>
+          <ul>
+            <li>開く<span class="key">Enter</span></li>
+            <li>プログラムから開く<span class="key">›</span></li>
+            <li>パスのコピー<span class="key">Ctrl+Shift+C</span></li>
+            <li>プロパティ<span class="key">Alt+Enter</span></li>
+            <li class="dots">…</li>
+            <li class="sep"></li>
+            <li class="hit" data-label="まず、ここを押す">その他のオプションを確認</li>
+          </ul>
+        </div>
+        <div class="arrow">→</div>
+        <div class="menu old">
+          <p class="tag">従来のメニュー</p>
+          <ul>
+            <li>開く(O)</li>
+            <li class="has-icon hit" data-label="次に、ここを選ぶ"><img src="docs/readme/app.ico" alt="">TNDZip: パスワード付きで圧縮...</li>
+            <li class="dots">…</li>
+            <li class="sep"></li>
+            <li>送る(N)<span class="key">›</span></li>
+            <li class="sep"></li>
+            <li>切り取り(T)</li>
+            <li>コピー(C)</li>
+            <li class="sep"></li>
+            <li>プロパティ(R)</li>
+          </ul>
+        </div>
+      </div>
+      <figcaption>図: 右クリックのメニュー (説明用に描いた図です。出てくる項目は、PC によって違います)。</figcaption>
+    </figure>
+    <p class="note"><b>近道</b><kbd>Shift</kbd> キーを押しながら右クリックすると、最初から従来のメニューが開きます。</p>
+  </li>
+
+  <li>
+    <h3>「TNDZip: パスワード付きで圧縮...」を選ぶ</h3>
+    <p>従来のメニューの中にあります。選ぶと、TNDZip の窓が開きます。</p>
+  </li>
+
+  <li>
+    <h3>窓で内容を確かめて、「ZIP を作成」を押す</h3>
+    <figure>
+      <div class="win">
+        <div class="bar"><img src="docs/readme/app.ico" alt="">TNDZip<span class="ctl"><span>─</span><span>✕</span></span></div>
+        <div class="shot">
+          <img src="docs/readme/create-items.png" width="942" height="527"
+               alt="TNDZip の作る窓。左に圧縮するファイルの一覧、右にパスワードと圧縮の形式、右下にファイル名の欄と「ZIP を作成」のボタンがある。">
+          <span class="pin" style="left:14.6%; top:5%">1</span>
+          <span class="pin" style="left:51%; top:5%">2</span>
+          <span class="pin" style="left:52.6%; top:25%">3</span>
+          <span class="pin" style="left:41.7%; top:94.7%">4</span>
+          <span class="pin" style="left:97.6%; top:91.2%">5</span>
+        </div>
+      </div>
+      <figcaption>作る窓 (ファイルの名前とパスワードは、説明用の物です)。</figcaption>
+    </figure>
+    <ol class="legend">
+      <li><b>圧縮するファイル</b>: 足すときは、この枠にファイルを落とすか、「ファイルを選ぶ…」を押します。外すときは、右の × を押します。</li>
+      <li><b>パスワード</b>: 「自動生成」を押すと、16 文字のパスワードが入ります。自分で打つこともできます。</li>
+      <li><b>圧縮の形式</b>: 迷ったら、最初から選ばれている「強い暗号の ZIP (AES-256)」のままにします。<a href="#format">選び方</a>は下にあります。</li>
+      <li><b>保存するファイルの名前</b>: 欄に打って変えられます。保存するフォルダーを変えるときは、「変更…」を押します。</li>
+      <li><b>「ZIP を作成」</b>を押します (7z を選んだときは「7z を作成」)。</li>
+    </ol>
+  </li>
+
+  <li>
+    <h3>できあがりを確かめて、相手に送る</h3>
+    <p>TNDZip は、作った書庫をそのパスワードで実際に開けるか確かめてから、この画面を出します。</p>
+    <figure>
+      <div class="win">
+        <div class="bar"><img src="docs/readme/app.ico" alt="">TNDZip<span class="ctl"><span>─</span><span>✕</span></span></div>
+        <div class="shot">
+          <img src="docs/readme/create-done.png" width="546" height="439"
+               alt="作成が終わった画面。「フォルダーを開く」と「パスワードをコピー」のボタンと、相手側に展開ソフトが必要だという案内がある。">
+        </div>
+      </div>
+      <figcaption>作成が終わった画面。</figcaption>
+    </figure>
+    <ul>
+      <li><b>フォルダーを開く</b>: できた書庫のあるフォルダーを開きます。メールなどに添付します。</li>
+      <li><b>パスワードをコピー</b>: パスワードを貼り付けられるようにします。</li>
+      <li><b>開き方の案内文をコピー</b>: 相手に伝える「開き方」の文を貼り付けられるようにします。</li>
+    </ul>
+    <p class="warn"><b>大事</b>パスワードは、書庫とは別の方法 (電話、別のメールなど) で相手に伝えてください。</p>
+  </li>
+</ol>
+
+<h3>右クリックを使わない方法</h3>
+<p>スタートメニューの「TNDZip」を開き、窓の左の枠にファイルやフォルダーを落とします。「ファイルを選ぶ…」からも選べます。<br>
+   16 個以上をまとめて選んだときに右クリックの項目が出るかは、確かめていません。出ないときは、この方法を使ってください。</p>
+
+<!-- ===================================================== -->
+<h2 id="extract">展開する</h2>
+<p>展開できるのは、ZIP、7z、RAR、TAR、GZ、TGZ、BZ2、XZ、LZH、CAB です。</p>
+<ol class="steps">
+  <li>
+    <h3>書庫を右クリックして、「その他のオプションを確認」を押す</h3>
+    <p>圧縮のときと同じです。<kbd>Shift</kbd> キーを押しながら右クリックしても開けます。</p>
+  </li>
+  <li>
+    <h3>展開のしかたを選ぶ</h3>
+    <figure>
+      <div class="menus" aria-hidden="true">
+        <div class="menu old">
+          <p class="tag">従来のメニュー</p>
+          <ul>
+            <li>開く(O)</li>
+            <li class="has-icon hit" data-label="ふだんはこちら"><img src="docs/readme/app.ico" alt="">TNDZip: フォルダーを作って展開</li>
+            <li class="has-icon"><img src="docs/readme/app.ico" alt="">TNDZip: 展開先を選んで展開...</li>
+            <li class="dots">…</li>
+            <li class="sep"></li>
+            <li>プロパティ(R)</li>
+          </ul>
+        </div>
+      </div>
+      <figcaption>図: 書庫を右クリックしたときの従来のメニュー (説明用に描いた図です)。</figcaption>
+    </figure>
+    <ul>
+      <li><b>TNDZip: フォルダーを作って展開</b>: 書庫のあるフォルダーに、書庫と同じ名前のフォルダーを作って展開します。ふだんはこちらです。</li>
+      <li><b>TNDZip: 展開先を選んで展開...</b>: 展開先のフォルダーを選んでから展開します。</li>
+    </ul>
+  </li>
+  <li>
+    <h3>パスワードを聞かれたら、入れて「展開」を押す</h3>
+    <p>パスワードのかかっていない書庫では、この画面は出ません。</p>
+    <figure>
+      <div class="win">
+        <div class="bar"><img src="docs/readme/app.ico" alt="">TNDZip - 展開<span class="ctl"><span>─</span><span>✕</span></span></div>
+        <div class="shot">
+          <img src="docs/readme/extract-password.png" width="406" height="216"
+               alt="展開の窓。書庫の名前と、パスワードの入力欄、「展開」のボタンがある。">
+        </div>
+      </div>
+      <figcaption>パスワードを入れる画面。</figcaption>
+    </figure>
+  </li>
+  <li>
+    <h3>「フォルダーを開く」で中身を見る</h3>
+    <figure>
+      <div class="win">
+        <div class="bar"><img src="docs/readme/app.ico" alt="">TNDZip - 展開<span class="ctl"><span>─</span><span>✕</span></span></div>
+        <div class="shot">
+          <img src="docs/readme/extract-done.png" width="406" height="226"
+               alt="展開が終わった画面。展開先のフォルダーと、「フォルダーを開く」のボタンがある。">
+        </div>
+      </div>
+      <figcaption>展開が終わった画面。</figcaption>
+    </figure>
+  </li>
+</ol>
+
+<!-- ===================================================== -->
+<h2 id="format">圧縮の形式の選び方</h2>
+<p>パスワードを入れると、次の 3 つから選べます。起動のたびに、おすすめの形式に戻ります。</p>
+<div class="table-wrap">
+<table>
+  <thead>
+    <tr><th>圧縮の形式</th><th>暗号の強さ</th><th>相手の開き方</th><th>中のファイル名</th></tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><b>強い暗号の ZIP (AES-256)</b><span class="pill">おすすめ</span></td>
+      <td class="yes">強い</td>
+      <td>7-Zip などの展開ソフトが必要です。Windows の「すべて展開」では開けません。</td>
+      <td>見えます (「ファイル名も隠す」で隠せます)</td>
+    </tr>
+    <tr>
+      <td><b>どのパソコンでも開ける ZIP</b></td>
+      <td class="no">弱い (解析されるおそれがあります)</td>
+      <td>Windows の「すべて展開」でそのまま開けます。</td>
+      <td>見えます</td>
+    </tr>
+    <tr>
+      <td><b>7z (AES-256、ファイル名も隠す)</b></td>
+      <td class="yes">強い</td>
+      <td>7-Zip などの展開ソフトが必要です。</td>
+      <td>隠れます。サイズもいちばん小さくなります。</td>
+    </tr>
+  </tbody>
+</table>
+</div>
+<p>パスワードを空にすると、「ZIP」(どのパソコンでも開ける) と「7z」(サイズが小さくなる) の 2 つになります。</p>
+
+<h3>「ファイル名も隠す」とは</h3>
+<p>「強い暗号の ZIP (AES-256)」を選んでパスワードを入れると、その枠の中に出ます。ZIP を二重にして、中のファイル名を見えなくします。</p>
+<ul>
+  <li>相手は、展開を 2 回行います (1 回目で ZIP がもう 1 つ出てくるので、それも展開します)。</li>
+  <li>7z は、この選択がなくても、ファイル名を隠します。</li>
+  <li>「どのパソコンでも開ける ZIP」では選べません。暗号が弱く、名前を隠しても、パスワードなしで読まれるおそれがあるためです。</li>
+</ul>
+
+<!-- ===================================================== -->
+<h2 id="password">パスワードの決まり</h2>
+<ul>
+  <li>使える文字は、半角の英数字と記号だけです。空白と日本語は使えません。</li>
+  <li>「自動生成」を押すと、16 文字のパスワードを作ります。4 文字ごとに <code>-</code> で区切ります。</li>
+  <li>パスワードは保存しません。ログにも書きません。窓を閉じると消えるので、閉じる前に「パスワードをコピー」で控えてください。</li>
+  <li>パスワードは、書庫とは別の方法で相手に伝えてください。</li>
+</ul>
+
+<!-- ===================================================== -->
+<h2 id="trouble">うまくいかないとき</h2>
+<p>画面に出た案内を読んでも分からないときは、ログを見てください。ログにパスワードは書かれません。</p>
+<p><code>%LOCALAPPDATA%\TNDZip\logs\app-YYYYMMDD.log</code></p>
+<p class="note"><b>開き方</b>エクスプローラーのアドレスの欄に <code>%LOCALAPPDATA%\TNDZip\logs</code> と打って <kbd>Enter</kbd> を押します。</p>
+
+<!-- ===================================================== -->
+<h2 id="license">ライセンス</h2>
+<p>TNDZip は、MIT License で配布しています。全文は、インストール先の <code>licenses\TNDZip-License.txt</code> にあります。作る窓の左下の「このアプリについて」からも開けます。</p>
+<p>圧縮、暗号化、展開には、7-Zip (www.7-zip.org) の <code>7z.exe</code> と <code>7z.dll</code> を使っています。7-Zip は GNU LGPL のもとで配られています (一部のコードには、BSD ライセンスと unRAR の制限が付きます)。全文は <code>licenses\7-Zip-License.txt</code> にあります。</p>
+<p>同梱しているほかのソフトウェア (.NET など) の表示は、<code>licenses\THIRD-PARTY-NOTICES.txt</code> にあります。</p>
+
+<footer>
+  製作者: HIROKI TANODA (TND)<br>
+  Copyright (c) 2026 HIROKI TANODA (TND)
+</footer>
+
+</main>
+</body>
+</html>

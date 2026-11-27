@@ -13,6 +13,8 @@
 - DB / データ保存: 無し (設定ファイルも持たない。パスワードは保存しない)
 - 圧縮・暗号化・展開: 7-Zip 本家の `7z.exe` と `7z.dll` を `vendor/7zip/` に同梱し、子プロセスとして呼ぶ
 - 配布: Inno Setup 7 によるインストーラー (.exe)
+- ライセンス: MIT (`LICENSE`)。GitHub で公開する予定 (2026-11-27 にユーザーが決めた)。
+  著作権の表記は `Copyright (c) 2026 HIROKI TANODA (TND)`。グローバルのガイド §0 の「All rights reserved.」は、このプロジェクトでは付けない
 
 ## 構成
 
@@ -20,7 +22,9 @@
 - `src/TndZip.App` - WPF アプリ本体 (AssemblyName は `TndZip`)
 - `tests/TndZip.Core.Tests` - xunit。`vendor/7zip/7z.exe` を実際に走らせる
 - `vendor/7zip` - 同梱する 7-Zip (`tools/vendor-7zip.ps1` が開発機の 7-Zip からコピーする)
+- `vendor/licenses` - 同梱する .NET と CommunityToolkit.Mvvm のライセンスの写し (NuGet のパッケージと `C:\Program Files\dotnet` から写した物)
 - `installer` - `setup.iss` と `build.ps1`
+- `README.html` - 画面の写しと図の入った使い方。画像は `docs/readme/`
 
 ## 文書
 
@@ -44,4 +48,9 @@
   理由: 本番機では、展開したばかりのファイルをウイルス対策などが開いていて、フォルダーの改名が `Access to the path ... is denied` で拒否された (2026-11-25)。開発機のテストでは起きないので、ファイルを開いたままにする `HoldingRunner` のテストで固定してある。
 - 本番機のログや、再現用に受け取った書庫 (`sample/`。git 管理外) の、ファイル名・パス・中身を、文書・テスト・コミットに写さない。
 - テストとサンプルのファイル名・中身は、架空の物を作る。
+- .NET や NuGet の依存を足したとき、版を上げたときは、`vendor/licenses/` の写しと `THIRD-PARTY-NOTICES.txt` を直す。
+  ライセンスのファイルは、`TndZip.App.csproj` が出力の `licenses\` に入れる (インストーラーは publish の出力をそのまま入れる)。
+- `README.html` の画面の写しは、`dotnet run --project tools/UiShots -c Debug -- <出力先> D:\TNDZip-demo` で撮る。
+  2 つ目の引数はデータを置くフォルダーで、走りの最後に消える (既にあるフォルダーは断られる)。
+  理由: 引数が無いと一時フォルダーを使い、保存先の表示に PC のユーザー名が写る。
 - コミットは、ユーザーの明示の指示があったときだけ行う (包括的な許可は出ていない)。

@@ -89,7 +89,10 @@ static class Program
         if (missing.Count > 0) return Fail("theme resources not found: " + string.Join(", ", missing));
         SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext(Dispatcher.CurrentDispatcher));
 
-        var root = Path.Combine(Path.GetTempPath(), "TndZipShots", Guid.NewGuid().ToString("N"));
+        // A second argument is the data folder, for pictures whose paths must not show the temp folder's user name.
+        // It is deleted at the end, so it must not exist yet.
+        var root = args.Length > 1 ? Path.GetFullPath(args[1]) : Path.Combine(Path.GetTempPath(), "TndZipShots", Guid.NewGuid().ToString("N"));
+        if (Directory.Exists(root) || File.Exists(root)) return Fail("the data folder already exists: " + root);
         Directory.CreateDirectory(root);
         try
         {

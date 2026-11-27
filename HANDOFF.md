@@ -1,4 +1,17 @@
-# TNDZip 引き継ぎ (2026-11-27、0.1.3 のインストーラーを作った時点)
+# TNDZip 引き継ぎ (2026-11-27、0.1.3 の後に MIT のライセンスと README.html を足した時点)
+
+## 0.1.3 の後の変更 (2026-11-27。最初に読む)
+
+- この節の変更は、ユーザーの指示で、`master` に 2 つのコミットで入れた (ライセンス = `25b1cd1` / README.html と文書 = その次のコミット)。**0.1.3 のインストーラーには入っていない。**
+- ユーザーが決めたこと: ライセンスは MIT にする。あとで GitHub で公開する (空のリポジトリだけ作ってある。リモートは、まだ登録していない)。
+- 足した物: `LICENSE` (MIT)、`THIRD-PARTY-NOTICES.txt` (同梱している 7-Zip、.NET、CommunityToolkit.Mvvm の表示)、`vendor/licenses/` (.NET と CommunityToolkit.Mvvm のライセンスの写し 3 つ)。`TndZip.App.csproj` が、これらを出力の `licenses\` に入れる。`installer\build.ps1` の同梱確認に、`licenses\TNDZip-License.txt` と `licenses\THIRD-PARTY-NOTICES.txt` を足した。
+- 著作権の表記から「All rights reserved.」を外した (`Directory.Build.props`、`README.md`、`installer/setup.iss`、`AboutWindow.xaml`、`tools/make-icon.ps1` の 5 か所)。グローバルのガイド §0 は「All rights reserved.」を付けると定めているので、このプロジェクトの CLAUDE.md に例外として書いた。
+- 「このアプリについて」の窓に、「MIT License で配布しています。」の行と、「TNDZip のライセンスを開く」のボタンを足した (`WpfUiServices.OpenLicense` は、開くファイルの候補を引数で受け取る形にした)。
+- `README.html` を足した。画面の写しと図の入った使い方。画像は `docs/readme/` (PNG 4 枚と `app.ico`)。右クリックのメニューは、本物の写しではなく、HTML で描いた図である (本物のメニューを撮ると、この PC に入っているほかのソフトの項目が写るため)。`README.md` から 1 行で案内している。
+- `tools/UiShots` に、データを置くフォルダーを 2 つ目の引数で渡せるようにした (保存先の表示に PC のユーザー名を写さないため。撮り方は CLAUDE.md にある)。
+- 確かめたこと: テスト 228 件が通る (Debug)。`dotnet publish` (Release) の出力の `licenses\` に 5 つのファイルが入る。画面外で撮った「このアプリについて」の PNG を見た。`README.html` をブラウザーで見た (幅 1024 と 375。画像 4 枚が出る。横にはみ出さない)。
+- **確かめていないこと:** `installer\build.ps1` と ISCC は走らせていない (走らせると、配布済みの `dist\tndzip-setup-0.1.3.exe` を、中身の違う物で上書きするため)。本物の窓で「TNDZip のライセンスを開く」を押していない。`README.html` の「Shift キーを押しながら右クリックすると、従来のメニューが開く」は、この PC では試していない。`README.html` は、インストーラーには入れていない。
+- 公開の前に見る物: git の履歴と文書 (`HANDOFF.md`、`docs/`) に、職場の PC の情報やメールアドレスが無いか。`sample/` は git 管理外、`design/` は未追跡のまま。
 
 ## 0.1.3 の要点 (2026-11-27。最初に読む)
 

@@ -19,6 +19,8 @@
 
 ## 使い方
 
+画面の写しと図の入った説明は、`README.html` にあります (ブラウザーで開きます)。
+
 ### 圧縮する
 
 1. ファイルかフォルダーを右クリックします。
@@ -84,8 +86,12 @@ Windows 11 では、右クリックのメニューの中に項目が出ません
 - 7-Zip は、GNU LGPL のもとで配られています。一部のコードには、BSD ライセンスと、unRAR の制限が付きます。
 - ライセンスの全文は、インストール先の `licenses\7-Zip-License.txt` にあります。作る窓の左下の「このアプリについて」にある「7-Zip のライセンスを開く」からも開けます。
 
-## 著作権
+## ライセンス
+
+MIT License です。全文は `LICENSE` にあります (インストール先では `licenses\TNDZip-License.txt`)。
+
+同梱している第三者のソフトウェア (7-Zip、.NET など) は、それぞれのライセンスに従います。表示は `THIRD-PARTY-NOTICES.txt` にあります (インストール先では `licenses` フォルダー)。
 
 製作者: HIROKI TANODA (TND)
 
-Copyright (c) 2026 HIROKI TANODA (TND). All rights reserved.
+Copyright (c) 2026 HIROKI TANODA (TND)
