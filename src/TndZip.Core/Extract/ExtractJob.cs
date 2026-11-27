@@ -5,8 +5,8 @@ namespace TndZip.Core.Extract;
 
 public enum PasswordNeed { NotNeeded, Needed }
 
-/// <summary>FileCount is null when the extracted folder could not be listed.</summary>
-public sealed record ExtractResult(string FolderPath, int? FileCount = null);
+/// <summary>FileCount is null when the extracted folder could not be listed. UnpackedInner: the archive held just one ZIP, and that one was extracted too.</summary>
+public sealed record ExtractResult(string FolderPath, int? FileCount = null, bool UnpackedInner = false);
 
 public sealed class WrongPasswordException() : Exception("パスワードが違います。");
 
@@ -29,13 +29,15 @@ public sealed class ExtractJob(ISevenZipRunner runner)
     public async Task<ExtractResult> RunAsync(string archivePath, string destinationParent, string password,
         IProgress<int>? progress, CancellationToken ct)
     {
-        var tmp = TempFolder.Create(destinationParent, "展開先に書き込めません。展開先を変更してください。");
+        const string cannotWrite = "展開先に書き込めません。展開先を変更してください。";
+        var tmp = TempFolder.Create(destinationParent, cannotWrite);
+        string? tmpInner = null; // a second work folder, when the archive holds just one ZIP
+        var root = tmp;          // the work folder that holds what the user gets
         ExtractResult result;
-        var keep = false; // true when the extracted files stay in tmp because they could not be moved
+        var keep = false; // true when the extracted files stay in root because they could not be moved
         try
         {
-            var r = await runner.RunAsync(["x", archivePath, "-o" + tmp, "-snz", "-bso0"],
-                password.Length > 0 ? password : null, progress, ct);
+            var r = await ExtractToAsync(archivePath, tmp, password, progress, ct);
             if (r.ExitCode != 0)
             {
                 if (r.StdErr.Contains("Wrong password")) throw new WrongPasswordException();
@@ -43,10 +45,26 @@ public sealed class ExtractJob(ISevenZipRunner runner)
                 { Data = { ["7z"] = r.StdErr } };
             }
 
+            // A ZIP made with "hide file names" holds just one ZIP: go on and extract that one, with the same password.
+            // One level only. If it does not open (a password of its own, damage) or is empty, the inner ZIP is handed over as before.
+            if (LoneZip(tmp) is { } inner)
+            {
+                tmpInner = TempFolder.Create(destinationParent, cannotWrite);
+                var ri = await ExtractToAsync(inner, tmpInner, password, progress, ct);
+                if (ri.ExitCode == 0 && Directory.EnumerateFileSystemEntries(tmpInner).Any()) root = tmpInner;
+                else
+                {
+                    var failed = tmpInner;
+                    tmpInner = null;
+                    if (!await TempFolder.DeleteAsync(failed))
+                        throw new UserFacingException($"作業用の一時フォルダーを消せませんでした: {failed}。手で削除してから、もう一度展開してください。");
+                }
+            }
+
             // A single top-level folder is lifted one level so that "name\name\" is not created.
-            var top = Directory.GetFileSystemEntries(tmp);
+            var top = Directory.GetFileSystemEntries(root);
             var single = top.Length == 1 && File.GetAttributes(top[0]).HasFlag(FileAttributes.Directory);
-            var source = single ? top[0] : tmp;
+            var source = single ? top[0] : root;
             var name = single ? Path.GetFileName(top[0]) : OutputNaming.ExtractFolderName(archivePath);
             var final = OutputNaming.MakeUnique(Path.Combine(destinationParent, name));
             Exception? blocked;
@@ -62,16 +80,30 @@ public sealed class ExtractJob(ISevenZipRunner runner)
                     $"展開は済みましたが、ほかのプログラム (ウイルス対策ソフトなど) がファイルを使っているため、フォルダーを移せませんでした。展開した物は {source} にあります。",
                     blocked);
             }
-            result = new ExtractResult(final, CountFiles(final));
+            result = new ExtractResult(final, CountFiles(final), root != tmp);
         }
         catch (Exception e)
         {
-            if (!keep) await TempFolder.DeleteAfterFailureAsync(tmp, e); // the original exception wins
+            // The original exception wins. A folder whose files could not be moved stays; the other work folder still goes.
+            foreach (var folder in new[] { tmp, tmpInner })
+                if (folder is not null && !(keep && folder == root)) await TempFolder.DeleteAfterFailureAsync(folder, e);
             throw;
         }
-        if (!await TempFolder.DeleteAsync(tmp))
-            throw new UserFacingException($"作業用の一時フォルダーを消せませんでした: {tmp}。手で削除してください。展開した物は {result.FolderPath} にできています。");
+        foreach (var folder in new[] { tmp, tmpInner })
+            if (folder is not null && !await TempFolder.DeleteAsync(folder))
+                throw new UserFacingException($"作業用の一時フォルダーを消せませんでした: {folder}。手で削除してください。展開した物は {result.FolderPath} にできています。");
         return result;
+    }
+
+    Task<SevenZipResult> ExtractToAsync(string archive, string folder, string password, IProgress<int>? progress, CancellationToken ct) =>
+        runner.RunAsync(["x", archive, "-o" + folder, "-snz", "-bso0"], password.Length > 0 ? password : null, progress, ct);
+
+    // The only thing in the folder, and a .zip file (not a folder or a link named like one).
+    static string? LoneZip(string folder)
+    {
+        var top = Directory.GetFileSystemEntries(folder);
+        if (top.Length != 1 || !top[0].EndsWith(".zip", StringComparison.OrdinalIgnoreCase)) return null;
+        return (File.GetAttributes(top[0]) & (FileAttributes.Directory | FileAttributes.ReparsePoint)) == 0 ? top[0] : null;
     }
 
     // Only for the done screen: a folder that cannot be listed must not turn a finished extraction into a failure.

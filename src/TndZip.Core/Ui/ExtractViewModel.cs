@@ -110,10 +110,15 @@ public partial class ExtractViewModel : ObservableObject
         var result = await job.RunAsync(archivePath, destinationParent, pw, progress, ct);
         FolderPath = result.FolderPath;
         FolderName = Path.GetFileName(result.FolderPath);
-        ResultMessage = result.FileCount is { } n ? $"{n} 個のファイルを保存しました。" : "";
+        // Two lines: on one, the window's width breaks the second sentence in the middle of a word.
+        ResultMessage = string.Join("\n", new[]
+        {
+            result.FileCount is { } n ? $"{n} 個のファイルを保存しました。" : "",
+            result.UnpackedInner ? "中の ZIP も続けて展開しました。" : "",
+        }.Where(line => line.Length > 0));
         ProgressPercent = 100;
         Stage = ExtractStage.Done;
-        log.Info(Module, $"展開できました: {result.FolderPath} ({watch.ElapsedMilliseconds} ms)");
+        log.Info(Module, $"展開できました: {result.FolderPath} ({watch.ElapsedMilliseconds} ms{(result.UnpackedInner ? "、中の ZIP も展開" : "")})");
     }
 
     void Fail(Exception ex, CancellationTokenSource source)

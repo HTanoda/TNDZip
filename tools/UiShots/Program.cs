@@ -321,6 +321,18 @@ static class Program
             if (evm.Stage != ExtractStage.Done) return Fail("extract did not finish: " + evm.ErrorMessage);
             Shoot(ew, "extract-done");
             ew.Close();
+
+            // 12 extract-done-inner: a ZIP made with "hide file names" (a ZIP in a ZIP); the done screen says the inner one was extracted too
+            var hidden = Path.Combine(root, "sample-hidden.zip");
+            Await(job.RunAsync(new CreateOptions([f1, f2, dir], hidden, ArchivePreset.ZipAes256, secret, true), null, CancellationToken.None));
+            evm = new ExtractViewModel(new ExtractJob(runner), ui, log, hidden, dest);
+            ew = ShowExtract(evm);
+            Await(evm.StartAsync());
+            ((PasswordBox)ew.FindName("PasswordInput")).Password = secret;
+            Await(evm.SubmitPasswordCommand.ExecuteAsync(null));
+            if (evm.Stage != ExtractStage.Done) return Fail("extract of the ZIP in a ZIP did not finish: " + evm.ErrorMessage);
+            Shoot(ew, "extract-done-inner");
+            ew.Close();
         }
         catch (IsolationException e)
         {

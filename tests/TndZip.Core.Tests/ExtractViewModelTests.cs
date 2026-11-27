@@ -30,6 +30,26 @@ public sealed class ExtractViewModelTests : IDisposable
         new(new ExtractJob(TestSupport.Runner()), ui, log, archive, Dest);
 
     [Fact]
+    public async Task Extract_HiddenNamesZip_SaysTheInnerZipWasUnpacked()
+    {
+        var src = dir.File("note.txt");
+        File.WriteAllText(src, "sample body");
+        var path = dir.File("hidden.zip");
+        await new CreateJob(TestSupport.Runner()).RunAsync(
+            new CreateOptions([src], path, ArchivePreset.ZipAes256, "Kf7mQ2xT-9wLp", true), null, default);
+        Directory.CreateDirectory(Dest);
+        var vm = Vm(path);
+        await vm.StartAsync();
+        vm.Password = "Kf7mQ2xT-9wLp";
+        await vm.SubmitPasswordCommand.ExecuteAsync(null);
+
+        Assert.Equal(ExtractStage.Done, vm.Stage);
+        Assert.Equal("1 個のファイルを保存しました。\n中の ZIP も続けて展開しました。", vm.ResultMessage);
+        Assert.Equal("sample body", File.ReadAllText(Path.Combine(vm.FolderPath, "note.txt")));
+        Assert.Contains(log.Infos, m => m.Contains("中の ZIP も展開"));
+    }
+
+    [Fact]
     public async Task Extract_NoPassword_ReachesDone()
     {
         var vm = Vm(await MakeArchive(""));

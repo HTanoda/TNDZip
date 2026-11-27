@@ -246,4 +246,124 @@ public class ExtractJobTests
         await Assert.ThrowsAsync<UserFacingException>(() => Job().RunAsync(text, dest, "", null, default));
         Assert.Empty(Directory.GetFileSystemEntries(dest));
     }
+
+    // "Hide file names" makes a ZIP that holds one ZIP. The user wants the files, not a second archive to extract by hand.
+
+    static async Task<string> Wrap(TempDir dir, string[] inputs, string name, bool hide = false)
+    {
+        Directory.CreateDirectory(dir.File("out"));
+        var r = await new CreateJob(TestSupport.Runner()).RunAsync(
+            JobFixture.Opts(inputs, dir.File("out\\" + name + ".zip"), ArchivePreset.ZipAes256, JobFixture.Pw, hide), null, default);
+        return r.ArchivePath;
+    }
+
+    static string Dest(TempDir dir)
+    {
+        var dest = dir.File("dest");
+        Directory.CreateDirectory(dest);
+        return dest;
+    }
+
+    [Fact]
+    public async Task Extract_HiddenNamesZip_UnpacksTheInnerZip()
+    {
+        using var dir = new TempDir();
+        var (inputs, _) = JobFixture.Make(dir);
+        var zip = await Wrap(dir, inputs, "送付", hide: true);
+        var dest = Dest(dir);
+
+        var r = await Job().RunAsync(zip, dest, JobFixture.Pw, null, default);
+
+        Assert.Equal(Path.Combine(dest, "送付"), r.FolderPath);
+        Assert.Equal("架空の内容 A", File.ReadAllText(Path.Combine(r.FolderPath, "a.txt")));
+        Assert.Equal(new byte[] { 1, 2, 3, 4, 5, 6, 7, 8 }, File.ReadAllBytes(Path.Combine(r.FolderPath, "b.bin")));
+        Assert.Equal("架空の内容 C", File.ReadAllText(Path.Combine(r.FolderPath, "送付資料", "c.txt")));
+        Assert.Equal(3, r.FileCount);
+        Assert.True(r.UnpackedInner);
+        Assert.Empty(Directory.GetFiles(r.FolderPath, "*.zip")); // the inner ZIP is not left beside its files
+        Assert.Equal(["送付"], Directory.GetFileSystemEntries(dest).Select(Path.GetFileName)); // no work folder is left
+    }
+
+    [Fact]
+    public async Task Extract_HiddenNamesZip_SingleRootFolder_IsNotNested()
+    {
+        using var dir = new TempDir();
+        var src = dir.File("src");
+        Directory.CreateDirectory(Path.Combine(src, "図面"));
+        File.WriteAllText(Path.Combine(src, "図面", "d.txt"), "架空の図面");
+        var zip = await Wrap(dir, [Path.Combine(src, "図面")], "送付", hide: true);
+        var dest = Dest(dir);
+
+        var r = await Job().RunAsync(zip, dest, JobFixture.Pw, null, default);
+
+        Assert.Equal(Path.Combine(dest, "図面"), r.FolderPath);
+        Assert.Equal("架空の図面", File.ReadAllText(Path.Combine(dest, "図面", "d.txt")));
+        Assert.Equal(["図面"], Directory.GetFileSystemEntries(dest).Select(Path.GetFileName));
+    }
+
+    // Only one level: a ZIP in a ZIP in a ZIP stops at the second one, so a crafted chain cannot keep the app extracting.
+    [Fact]
+    public async Task Extract_ZipInZipInZip_UnpacksOneLevelOnly()
+    {
+        using var dir = new TempDir();
+        var (inputs, _) = JobFixture.Make(dir);
+        var innermost = await MakeArchive(dir, ArchivePreset.ZipAes256, "", "innermost");
+        var zip = await Wrap(dir, [innermost], "送付", hide: true); // 送付.zip holds 送付.zip, which holds innermost.zip
+        var dest = Dest(dir);
+
+        var r = await Job().RunAsync(zip, dest, JobFixture.Pw, null, default);
+
+        Assert.Equal(Path.Combine(dest, "送付"), r.FolderPath);
+        Assert.Equal(["innermost.zip"], Directory.GetFileSystemEntries(r.FolderPath).Select(Path.GetFileName));
+        Assert.Equal(File.ReadAllBytes(innermost), File.ReadAllBytes(Path.Combine(r.FolderPath, "innermost.zip")));
+    }
+
+    // The inner ZIP has a password of its own that the user did not give: hand over the inner ZIP as it is, as before.
+    [Fact]
+    public async Task Extract_InnerZipWithAnotherPassword_KeepsTheInnerZip()
+    {
+        using var dir = new TempDir();
+        var inner = await MakeArchive(dir, ArchivePreset.ZipAes256, "Zx4-Another-Pw", "inner");
+        var zip = await Wrap(dir, [inner], "送付");
+        var dest = Dest(dir);
+
+        var r = await Job().RunAsync(zip, dest, JobFixture.Pw, null, default);
+
+        Assert.Equal(Path.Combine(dest, "送付"), r.FolderPath);
+        Assert.False(r.UnpackedInner);
+        Assert.Equal(["inner.zip"], Directory.GetFileSystemEntries(r.FolderPath).Select(Path.GetFileName));
+        Assert.Equal(File.ReadAllBytes(inner), File.ReadAllBytes(Path.Combine(r.FolderPath, "inner.zip")));
+        Assert.Equal(["送付"], Directory.GetFileSystemEntries(dest).Select(Path.GetFileName)); // the failed try left nothing
+    }
+
+    [Fact]
+    public async Task Extract_ZipBesideAnotherFile_IsNotUnpacked()
+    {
+        using var dir = new TempDir();
+        var inner = await MakeArchive(dir, ArchivePreset.ZipAes256, "", "inner");
+        var note = dir.File("note.txt");
+        File.WriteAllText(note, "架空のメモ");
+        var zip = await Wrap(dir, [inner, note], "送付");
+        var dest = Dest(dir);
+
+        var r = await Job().RunAsync(zip, dest, JobFixture.Pw, null, default);
+
+        Assert.Equal(["inner.zip", "note.txt"], Directory.GetFileSystemEntries(r.FolderPath).Select(Path.GetFileName).Order());
+    }
+
+    // An inner ZIP with nothing in it would leave the user an empty folder and no archive: keep the ZIP.
+    [Fact]
+    public async Task Extract_EmptyInnerZip_KeepsTheInnerZip()
+    {
+        using var dir = new TempDir();
+        var empty = dir.File("empty.zip");
+        ZipFile.Open(empty, ZipArchiveMode.Create).Dispose();
+        var zip = await Wrap(dir, [empty], "送付");
+        var dest = Dest(dir);
+
+        var r = await Job().RunAsync(zip, dest, JobFixture.Pw, null, default);
+
+        Assert.Equal(["empty.zip"], Directory.GetFileSystemEntries(r.FolderPath).Select(Path.GetFileName));
+        Assert.Equal(["送付"], Directory.GetFileSystemEntries(dest).Select(Path.GetFileName));
+    }
 }
