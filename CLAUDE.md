@@ -30,7 +30,7 @@
 
 - 設計書: `docs/superpowers/specs/2026-11-24-tndzip-design.md`
 - 計画書: `docs/superpowers/plans/2026-11-24-tndzip-v0.1.md`
-- 引き継ぎ: `HANDOFF.md`
+- 引き継ぎ: `HANDOFF.md` (git 管理外。この PC にだけ在る。公開のリポジトリに作業の経過を載せないと、2026-11-27 にユーザーが決めた。コミットしない)
 
 ## このプロジェクト固有の追加ルール
 

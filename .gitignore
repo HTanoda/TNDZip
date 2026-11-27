@@ -12,6 +12,9 @@ logs/
 # scratch (brainstorm mockups, SDD ledger)
 .superpowers/
 
+# the handoff notes between work sessions (kept on this PC, not published)
+/HANDOFF.md
+
 # local worktrees
 .worktrees/
 
