@@ -1,0 +1,65 @@
+TNDZip 使用許諾
+
+インストールの前に、次の内容を読んでください。「同意する」を選ぶと、1 から 3 の全部に同意したことになります。
+
+
+1. TNDZip 本体
+
+TNDZip 本体は、3 の MIT License で提供されます。無償で使えます。無保証です。
+
+
+2. 同梱している第三者のソフトウェア
+
+TNDZip には、次のソフトウェアが含まれます。これらには、TNDZip の MIT License ではなく、それぞれのライセンスの条件が適用されます。条件の全文と一覧は、インストール先の licenses フォルダーにあります。
+
+・7-Zip (7z.exe、7z.dll)
+  GNU LGPL 2.1。一部のコードには、BSD ライセンスと unRAR の制限が付きます。
+
+・Microsoft .NET ランタイム、.NET Windows デスクトップ ランタイム
+  大部分は MIT License です。次のファイルは、Microsoft のライセンス条項で提供されます。
+
+  Microsoft .NET Library License
+    coreclr.dll
+    Microsoft.DiaSymReader.Native.amd64.dll
+    PresentationNative_cor3.dll
+    vcruntime140_cor3.dll
+    wpfgfx_cor3.dll
+    条項: licenses\dotnet-LIBRARY-LICENSE.txt
+          https://dotnet.microsoft.com/dotnet_library_license.htm
+
+  Microsoft Windows SDK License
+    D3DCompiler_47_cor3.dll
+    条項: https://learn.microsoft.com/legal/windows-sdk/license
+
+・CommunityToolkit.Mvvm
+  MIT License。
+
+Microsoft のライセンス条項で提供されるファイルについて、利用者は次のことに同意します。
+
+・これらのファイルは、TNDZip の一部として使います。TNDZip から取り出して単独で使うこと、単独で配ることはしません。
+・これらのファイルを、リバース エンジニアリング、逆コンパイル、逆アセンブルしません。技術的な制限を回避しません。ただし、法令が認める範囲を除きます。
+・これらのファイルの権利は、Microsoft とその供給者にあります。TNDZip の MIT License は、これらのファイルには及びません。
+・このほかの点は、上の Microsoft のライセンス条項に従います。
+
+
+3. TNDZip 本体のライセンス (MIT License)
+
+Copyright (c) 2026 HIROKI TANODA (TND)
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

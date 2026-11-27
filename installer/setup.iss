@@ -41,6 +41,8 @@ ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 PrivilegesRequired=lowest
 WizardStyle=modern
+; 同梱している Microsoft の部品の条項は、利用者の同意を求めている。インストールの前に、条件を見せて同意を取る。
+LicenseFile=license-agreement.txt
 
 [Languages]
 Name: "japanese"; MessagesFile: "compiler:Languages\Japanese.isl"

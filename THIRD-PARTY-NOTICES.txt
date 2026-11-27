@@ -18,10 +18,14 @@ does not apply to them.
 Files: 7zip\7z.exe, 7zip\7z.dll (unmodified; run as a separate program)
 Version: see 7zip\VERSION.txt
 Copyright (C) Igor Pavlov
-License: GNU LGPL for most of the code; GNU LGPL with the unRAR license
-         restriction and the BSD 3-clause / 2-clause licenses for some code
-Full text: licenses\7-Zip-License.txt (in the repository: vendor\7zip\License.txt)
-Source: https://www.7-zip.org
+License: GNU LGPL 2.1 or later for most of the code; GNU LGPL with the unRAR
+         license restriction and the BSD 3-clause / 2-clause licenses for some code
+License notice of 7-Zip: licenses\7-Zip-License.txt (in the repository: vendor\7zip\License.txt)
+Full text of the GNU LGPL 2.1: licenses\LGPL-2.1.txt
+Source code of the bundled version: the file 7z<version>-src.7z of that version at
+        https://github.com/ip7z/7zip/releases (for 26.06:
+        https://github.com/ip7z/7zip/releases/download/26.06/7z2606-src.7z)
+Home page: https://www.7-zip.org
 
 ======================================================================
 2. .NET Runtime and .NET Windows Desktop Runtime (self-contained, win-x64)
@@ -30,12 +34,31 @@ Files: coreclr.dll, hostfxr.dll, System.*.dll, Microsoft.*.dll, Presentation*.dl
        WindowsBase.dll, *_cor3.dll and the other runtime files next to TndZip.exe
 Copyright (c) .NET Foundation and Contributors
 Copyright (c) Microsoft Corporation
-License: The source is under the MIT License (text in section A below).
-         The Windows distribution of the runtime is provided by Microsoft under the
-         Microsoft .NET Library License: licenses\dotnet-LIBRARY-LICENSE.txt
+License: The Windows distribution of .NET contains files under several licenses.
+         According to Microsoft's license information for .NET on Windows
+         (https://github.com/dotnet/core/blob/main/license-information-windows.md):
+
+         Microsoft .NET Library License (licenses\dotnet-LIBRARY-LICENSE.txt,
+         https://dotnet.microsoft.com/dotnet_library_license.htm):
+             coreclr.dll
+             Microsoft.DiaSymReader.Native.amd64.dll
+             PresentationNative_cor3.dll
+             vcruntime140_cor3.dll
+             wpfgfx_cor3.dll
+
+         Microsoft Windows SDK License
+         (https://learn.microsoft.com/legal/windows-sdk/license; the text is not
+         bundled):
+             D3DCompiler_47_cor3.dll
+
+         MIT License (text in section A below):
+             all other files of the runtime
+
+         The files under the two Microsoft license terms are part of TNDZip and
+         are not for use or distribution on their own. The installer asks the user
+         to agree to these terms (installer\license-agreement.txt).
 Third-party notices of the runtime: licenses\dotnet-THIRD-PARTY-NOTICES.txt
 Source: https://github.com/dotnet/runtime, https://github.com/dotnet/wpf
-License information: https://github.com/dotnet/core/blob/main/license-information.md
 
 ======================================================================
 3. CommunityToolkit.Mvvm

@@ -44,7 +44,11 @@ if ($LASTEXITCODE -ne 0) {
 }
 
 Write-Host "=== 4/5: 同梱確認 ===" -ForegroundColor Cyan
-$required = @("TndZip.exe", "7zip\7z.exe", "7zip\7z.dll", "licenses\TNDZip-License.txt", "licenses\THIRD-PARTY-NOTICES.txt", "README.html", "docs\readme\create-items.png")
+$required = @("TndZip.exe", "7zip\7z.exe", "7zip\7z.dll",
+    "licenses\TNDZip-License.txt", "licenses\THIRD-PARTY-NOTICES.txt", "licenses\LGPL-2.1.txt",
+    "licenses\dotnet-LIBRARY-LICENSE.txt", "licenses\dotnet-THIRD-PARTY-NOTICES.txt", "licenses\CommunityToolkit.Mvvm-ThirdPartyNotices.txt",
+    "README.html", "docs\readme\app.ico", "docs\readme\create-items.png", "docs\readme\create-done.png",
+    "docs\readme\extract-password.png", "docs\readme\extract-done.png")
 $missing = @()
 foreach ($name in $required) {
     if (Test-Path -LiteralPath (Join-Path $PublishDir $name) -PathType Leaf) {

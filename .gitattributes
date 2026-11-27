@@ -2,6 +2,8 @@
 *.ps1 text eol=crlf
 *.iss text eol=crlf
 *.bat text eol=crlf
+# The license page of the installer is shown in a Windows text box.
+installer/*.txt text eol=crlf
 *.ico binary
 *.png binary
 *.exe binary
