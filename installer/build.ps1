@@ -71,6 +71,6 @@ if ($LASTEXITCODE -ne 0) {
     exit 1
 }
 
-$out = Join-Path $RepoRoot "dist\tndzip-setup-0.1.2.exe"
+$out = Join-Path $RepoRoot "dist\tndzip-setup-0.1.3.exe"
 $item = Get-Item -LiteralPath $out -ErrorAction Stop
 Write-Host ("完了: {0} ({1:N0} bytes)" -f $item.FullName, $item.Length) -ForegroundColor Green
