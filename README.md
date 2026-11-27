@@ -15,7 +15,7 @@
 
 ## 入れ方
 
-1. `tndzip-setup-0.1.5.exe` を実行します。インストーラーは、[Releases](https://github.com/HTanoda/TNDZip/releases) にあります。
+1. `tndzip-setup-0.1.6.exe` を実行します。インストーラーは、[Releases](https://github.com/HTanoda/TNDZip/releases) にあります。
 2. 画面の案内に従って進めます。管理者権限は要りません。自分のアカウントにだけ入ります。
 3. 開くときは、スタートメニューの「TNDZip」を選びます。デスクトップのアイコンは、インストールのときにチェックを入れた場合だけできます。
 
