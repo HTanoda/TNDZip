@@ -13,7 +13,7 @@
 - DB / データ保存: 無し (設定ファイルも持たない。パスワードは保存しない)
 - 圧縮・暗号化・展開: 7-Zip 本家の `7z.exe` と `7z.dll` を `vendor/7zip/` に同梱し、子プロセスとして呼ぶ
 - 配布: Inno Setup 7 によるインストーラー (.exe)
-- ライセンス: MIT (`LICENSE`)。GitHub で公開する予定 (2026-11-27 にユーザーが決めた)。
+- ライセンス: MIT (`LICENSE`)。GitHub で公開している (`HTanoda/TNDZip`。2026-11-27 から。インストーラーは Releases に置く)。
   著作権の表記は `Copyright (c) 2026 HIROKI TANODA (TND)`。グローバルのガイド §0 の「All rights reserved.」は、このプロジェクトでは付けない
 
 ## 構成
@@ -30,7 +30,7 @@
 
 - 設計書: `docs/superpowers/specs/2026-11-24-tndzip-design.md`
 - 計画書: `docs/superpowers/plans/2026-11-24-tndzip-v0.1.md`
-- 引き継ぎ: `HANDOFF.md` (git 管理外。この PC にだけ在る。公開のリポジトリに作業の経過を載せないと、2026-11-27 にユーザーが決めた。コミットしない)
+- 引き継ぎ: `HANDOFF.md` (2026-11-27 から git 管理外。最新の物はこの PC にだけ在る。公開のリポジトリに作業の経過を載せないと、ユーザーが決めた。コミットしない。それより前のコミットと `v0.1.4` のタグには、その時点の物が残っている)
 
 ## このプロジェクト固有の追加ルール
 
@@ -49,6 +49,9 @@
 - 本番機のログや、再現用に受け取った書庫 (`sample/`。git 管理外) の、ファイル名・パス・中身を、文書・テスト・コミットに写さない。
 - テストとサンプルのファイル名・中身は、架空の物を作る。
 - .NET や NuGet の依存を足したとき、版を上げたときは、`vendor/licenses/` の写しと `THIRD-PARTY-NOTICES.txt` を直す。
+  インストーラーが最初に出すライセンスの画面の文 (`installer/license-agreement.txt`) と、`installer\build.ps1` の同梱確認の一覧も、同じ内容にそろえる。
+  Microsoft のファイルごとのライセンスは、`dotnet/core` の `license-information-windows.md` で確かめる (全部が MIT ではない)。
+  同梱する 7-Zip を更新したら、`THIRD-PARTY-NOTICES.txt` と `README.md` の、ソースコードの場所 (版の番号入り) も直す。
   ライセンスのファイルは、`TndZip.App.csproj` が出力の `licenses\` に入れる (インストーラーは publish の出力をそのまま入れる)。
 - `README.html` の画面の写しは、`dotnet run --project tools/UiShots -c Debug -- <出力先> D:\TNDZip-demo` で撮る。
   2 つ目の引数はデータを置くフォルダーで、走りの最後に消える (既にあるフォルダーは断られる)。
