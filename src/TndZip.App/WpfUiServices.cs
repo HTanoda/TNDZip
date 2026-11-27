@@ -87,7 +87,12 @@ public sealed class WpfUiServices(Dispatcher dispatcher) : IUiServices
     }
 
     /// <summary>Opens a license file with the default app: the first of the given places (relative to the app's folder) that is there.</summary>
-    public static void OpenLicense(params string[] relatives)
+    public static void OpenLicense(params string[] relatives) => OpenBundled("ライセンスのファイルが見つかりません。", relatives);
+
+    /// <summary>Opens the illustrated guide (README.html next to the exe) in the default browser.</summary>
+    public static void OpenGuide() => OpenBundled("使い方のファイルが見つかりません。", "README.html");
+
+    static void OpenBundled(string missing, params string[] relatives)
     {
         foreach (var relative in relatives)
         {
@@ -97,6 +102,6 @@ public sealed class WpfUiServices(Dispatcher dispatcher) : IUiServices
             Process.Start(new ProcessStartInfo(path) { UseShellExecute = true })?.Dispose();
             return;
         }
-        throw new UserFacingException("ライセンスのファイルが見つかりません。");
+        throw new UserFacingException(missing);
     }
 }

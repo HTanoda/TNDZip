@@ -1,3 +1,4 @@
+using System.Reflection;
 using System.Runtime.CompilerServices;
 using TndZip.Core;
 using TndZip.Core.Create;
@@ -49,6 +50,9 @@ public static class Program
 
         var log = new FileLog(FileLog.DefaultDirectory());
         log.DeleteOlderThan(30);
+        // The version with the commit: a log from another PC must tell which build wrote it.
+        log.Info("Program", "起動しました: TNDZip " + (typeof(Program).Assembly
+            .GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? "(版が不明)"));
         return RunApp(request, collector, log);
     }
 

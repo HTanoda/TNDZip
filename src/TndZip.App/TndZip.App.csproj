@@ -30,6 +30,9 @@
     <None Include="..\..\LICENSE" Link="licenses\TNDZip-License.txt" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\THIRD-PARTY-NOTICES.txt" Link="licenses\THIRD-PARTY-NOTICES.txt" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\vendor\licenses\*" Link="licenses\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <!-- The guide the About window opens. It refers to its pictures as docs/readme/..., so they keep that place next to it. -->
+    <None Include="..\..\README.html" Link="README.html" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\docs\readme\*" Link="docs\readme\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>

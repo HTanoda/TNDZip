@@ -24,7 +24,7 @@
 - `vendor/7zip` - 同梱する 7-Zip (`tools/vendor-7zip.ps1` が開発機の 7-Zip からコピーする)
 - `vendor/licenses` - 同梱する .NET と CommunityToolkit.Mvvm のライセンスの写し (NuGet のパッケージと `C:\Program Files\dotnet` から写した物)
 - `installer` - `setup.iss` と `build.ps1`
-- `README.html` - 画面の写しと図の入った使い方。画像は `docs/readme/`
+- `README.html` - 画面の写しと図の入った使い方。画像は `docs/readme/`。`TndZip.App.csproj` が両方を出力に入れ、「このアプリについて」の「使い方を開く」が開く
 
 ## 文書
 
