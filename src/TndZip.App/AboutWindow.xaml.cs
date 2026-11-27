@@ -35,5 +35,8 @@ public partial class AboutWindow : Window
         }
     }
 
-    void OnOpenLicense(object sender, RoutedEventArgs e) => WpfUiServices.OpenLicense();
+    // The installed copy, or the one next to 7z.exe during development.
+    void OnOpenLicense(object sender, RoutedEventArgs e) => WpfUiServices.OpenLicense(@"licenses\7-Zip-License.txt", @"7zip\License.txt");
+
+    void OnOpenAppLicense(object sender, RoutedEventArgs e) => WpfUiServices.OpenLicense(@"licenses\TNDZip-License.txt");
 }

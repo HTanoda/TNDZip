@@ -1,4 +1,4 @@
-﻿# Copyright (c) 2026 HIROKI TANODA (TND). All rights reserved.
+﻿# Copyright (c) 2026 HIROKI TANODA (TND). MIT License.
 # 開発機だけで走らせる。角を丸めた単色の地に白い「ZIP」の字を描いた app.ico (16 / 32 / 48 / 256) を作る。
 param(
     [string]$Out = (Join-Path $PSScriptRoot '..\src\TndZip.App\Assets\app.ico')

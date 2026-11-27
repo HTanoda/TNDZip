@@ -8,3 +8,5 @@
 *.dll binary
 # Bundled 7-Zip files are kept byte for byte (VERSION.txt records their SHA-256, License.txt is shipped as is).
 vendor/7zip/* -text
+# Third-party notices are copies of the files in the NuGet packages, kept byte for byte.
+vendor/licenses/* -text

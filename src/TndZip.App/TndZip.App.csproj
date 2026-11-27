@@ -26,6 +26,13 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- License texts go to licenses\ next to the exe, so the publish output (and with it the installer) carries them. -->
+    <None Include="..\..\LICENSE" Link="licenses\TNDZip-License.txt" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\THIRD-PARTY-NOTICES.txt" Link="licenses\THIRD-PARTY-NOTICES.txt" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\vendor\licenses\*" Link="licenses\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
     <!-- UseWPF removes System.IO from the implicit usings. -->
     <Using Include="System.IO" />
   </ItemGroup>

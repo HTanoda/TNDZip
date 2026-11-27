@@ -86,10 +86,10 @@ public sealed class WpfUiServices(Dispatcher dispatcher) : IUiServices
         using var _ = Process.Start(new ProcessStartInfo("explorer.exe") { UseShellExecute = false, Arguments = arguments });
     }
 
-    /// <summary>Opens the 7-Zip license with the default app: the installed copy, or the one next to 7z.exe during development.</summary>
-    public static void OpenLicense()
+    /// <summary>Opens a license file with the default app: the first of the given places (relative to the app's folder) that is there.</summary>
+    public static void OpenLicense(params string[] relatives)
     {
-        foreach (var relative in new[] { @"licenses\7-Zip-License.txt", @"7zip\License.txt" })
+        foreach (var relative in relatives)
         {
             var path = Path.Combine(AppContext.BaseDirectory, relative);
             try { File.GetAttributes(path); }

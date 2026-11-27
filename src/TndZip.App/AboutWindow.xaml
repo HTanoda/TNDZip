@@ -13,7 +13,10 @@
             </StackPanel>
         </StackPanel>
         <TextBlock Style="{StaticResource Hint}" Margin="0,10,0,0"
-                   Text="Copyright (c) 2026 HIROKI TANODA (TND). All rights reserved." />
+                   Text="Copyright (c) 2026 HIROKI TANODA (TND)" />
+        <TextBlock Style="{StaticResource Hint}" Margin="0,2,0,0" Text="MIT License で配布しています。" />
+        <Button Content="TNDZip のライセンスを開く" Click="OnOpenAppLicense" HorizontalAlignment="Left" Margin="0,8,0,0"
+                AutomationProperties.Name="TNDZip のライセンスを開く" />
 
         <TextBlock Text="使用しているソフトウェア" Style="{StaticResource SectionLabel}" Margin="0,24,0,6" />
         <TextBlock TextWrapping="Wrap"
