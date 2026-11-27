@@ -97,10 +97,18 @@ public sealed class WpfUiServices(Dispatcher dispatcher) : IUiServices
         foreach (var relative in relatives)
         {
             var path = Path.Combine(AppContext.BaseDirectory, relative);
-            try { File.GetAttributes(path); }
+            try
+            {
+                File.GetAttributes(path);
+                Process.Start(new ProcessStartInfo(path) { UseShellExecute = true })?.Dispose();
+                return;
+            }
             catch (Exception e) when (e is FileNotFoundException or DirectoryNotFoundException) { continue; }
-            Process.Start(new ProcessStartInfo(path) { UseShellExecute = true })?.Dispose();
-            return;
+            // No app for this kind of file, or the start was refused. Left unhandled, this would close every window.
+            catch (Exception e) when (e is System.ComponentModel.Win32Exception or IOException or UnauthorizedAccessException or InvalidOperationException)
+            {
+                throw new UserFacingException($"ファイルを開けませんでした。エクスプローラーから開いてください: {path}", e);
+            }
         }
         throw new UserFacingException(missing);
     }

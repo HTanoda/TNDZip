@@ -329,7 +329,11 @@ static class Program
         }
         finally
         {
-            try { Directory.Delete(root, true); } catch (IOException) { } catch (UnauthorizedAccessException) { }
+            try { Directory.Delete(root, true); }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                Console.Error.WriteLine("could not delete the data folder, delete it by hand: " + root);
+            }
         }
 
         if (Directory.GetLastWriteTimeUtc(FileLog.DefaultDirectory()) != logDirBefore)
