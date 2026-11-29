@@ -3,7 +3,7 @@
     build.ps1
 
     TNDZip の配布物 (インストーラー) をビルドする:
-      1. vendor\7zip\7z.exe の存在を確かめる
+      1. vendor\7zip\7z.exe の存在と、README.html に埋め込んだ画像が docs\readme と同じことを確かめる
       2. dotnet test (Release)。落ちたら止まる
       3. dotnet publish (Release, win-x64, self-contained) を dist\publish に出力
       4. 同梱確認: dist\publish に TndZip.exe と 7zip\7z.exe / 7z.dll があること
@@ -23,8 +23,13 @@ $Iscc = "C:\Program Files\Inno Setup 7\ISCC.exe"
 
 Set-Location -LiteralPath $RepoRoot
 
-Write-Host "=== 1/5: vendor\7zip\7z.exe の確認 ===" -ForegroundColor Cyan
+Write-Host "=== 1/5: vendor\7zip\7z.exe と README.html の確認 ===" -ForegroundColor Cyan
 Get-Item -LiteralPath $SevenZip -ErrorAction Stop | Out-Null
+& (Join-Path $RepoRoot "tools\embed-readme.ps1") -Check
+if ($LASTEXITCODE -ne 0) {
+    Write-Host "README.html の確認に失敗しました。中止します。" -ForegroundColor Red
+    exit 1
+}
 
 Write-Host "=== 2/5: dotnet test ===" -ForegroundColor Cyan
 dotnet test tests/TndZip.Core.Tests -c Release
@@ -47,8 +52,7 @@ Write-Host "=== 4/5: 同梱確認 ===" -ForegroundColor Cyan
 $required = @("TndZip.exe", "7zip\7z.exe", "7zip\7z.dll",
     "licenses\TNDZip-License.txt", "licenses\THIRD-PARTY-NOTICES.txt", "licenses\LGPL-2.1.txt",
     "licenses\dotnet-LIBRARY-LICENSE.txt", "licenses\dotnet-THIRD-PARTY-NOTICES.txt", "licenses\CommunityToolkit.Mvvm-ThirdPartyNotices.txt",
-    "README.html", "docs\readme\app.ico", "docs\readme\create-items.png", "docs\readme\create-done.png",
-    "docs\readme\extract-password.png", "docs\readme\extract-done.png")
+    "README.html")
 $missing = @()
 foreach ($name in $required) {
     if (Test-Path -LiteralPath (Join-Path $PublishDir $name) -PathType Leaf) {

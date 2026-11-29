@@ -24,7 +24,7 @@
 - `vendor/7zip` - 同梱する 7-Zip (`tools/vendor-7zip.ps1` が開発機の 7-Zip からコピーする)
 - `vendor/licenses` - 同梱する .NET と CommunityToolkit.Mvvm のライセンスの写し (NuGet のパッケージと `C:\Program Files\dotnet` から写した物)
 - `installer` - `setup.iss` と `build.ps1`
-- `README.html` - 画面の写しと図の入った使い方。画像は `docs/readme/`。`TndZip.App.csproj` が両方を出力に入れ、「このアプリについて」の「使い方を開く」が開く
+- `README.html` - 画面の写しと図の入った使い方。画像 (`docs/readme/` の PNG) は埋め込んであり、`README.html` 1 つだけで表示できる。`TndZip.App.csproj` が `README.html` を出力に入れ、「このアプリについて」の「使い方を開く」が開く
 
 ## 文書
 
@@ -56,4 +56,6 @@
 - `README.html` の画面の写しは、`dotnet run --project tools/UiShots -c Debug -- <出力先> D:\TNDZip-demo` で撮る。
   2 つ目の引数はデータを置くフォルダーで、走りの最後に消える (既にあるフォルダーは断られる)。
   理由: 引数が無いと一時フォルダーを使い、保存先の表示に PC のユーザー名が写る。
+- `docs/readme/` の画像を替えたら、`tools\embed-readme.ps1` を走らせて `README.html` に埋め込み直す (`installer\build.ps1` が、最初に一致を確かめる)。
+  `README.html` に画像を足すときは、`<img data-src="docs/readme/名前.png" src="" alt="説明">` と書いてから走らせる。
 - コミットは、ユーザーの明示の指示があったときだけ行う (包括的な許可は出ていない)。
