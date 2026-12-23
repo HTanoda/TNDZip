@@ -133,6 +133,9 @@ public partial class ExtractViewModel : ObservableObject
         {
             ErrorMessage = UiErrors.Describe(log, Module, "展開", ex);
         }
+        // An extraction that stopped halfway leaves its folder under the real name; it must not pass for a complete one.
+        if (ex.Data["cleanup"] is string partial)
+            ErrorMessage += $" 途中まで展開したフォルダーを消せませんでした。手で削除してください: {partial}";
         Stage = ExtractStage.Failed;
     }
 

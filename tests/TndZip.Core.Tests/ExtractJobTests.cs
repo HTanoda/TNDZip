@@ -1,6 +1,7 @@
 using System.IO.Compression;
 using TndZip.Core.Create;
 using TndZip.Core.Extract;
+using TndZip.Core.Ui;
 
 namespace TndZip.Core.Tests;
 
@@ -48,42 +49,147 @@ public class ExtractJobTests
         Assert.Equal("架空の内容 C", File.ReadAllText(Path.Combine(r.FolderPath, "送付資料", "c.txt")));
     }
 
-    // 2026-11-25, office PC: another program had a just-extracted file open, Windows refused to rename the folder
-    // above it ("Access to the path ... is denied"), and the extraction was thrown away.
+    // 2026-11-25 and 2026-12-23, office PC: another program had just-extracted files open for longer than 30 seconds, and
+    // Windows refuses to rename a folder above an open file. The files must not need a move once they are extracted.
     [Fact]
-    public async Task Extract_FileHeldBriefly_WaitsAndSucceeds()
+    public async Task Extract_FileHeldForGood_Succeeds()
     {
         using var dir = new TempDir();
         var zip = await MakeArchive(dir, ArchivePreset.ZipAes256, JobFixture.Pw);
-        var dest = dir.File("dest");
-        Directory.CreateDirectory(dest);
+        var dest = Dest(dir);
         using var runner = new HoldingRunner(TestSupport.Runner(), HoldingRunner.FirstExtractedFile,
-            FileShare.ReadWrite | FileShare.Delete, TimeSpan.FromSeconds(1));
+            FileShare.Read, Timeout.InfiniteTimeSpan);
+        var job = new ExtractJob(runner) { MoveWait = TimeSpan.FromMilliseconds(600) };
 
-        var r = await new ExtractJob(runner).RunAsync(zip, dest, JobFixture.Pw, null, default);
+        var r = await job.RunAsync(zip, dest, JobFixture.Pw, null, default);
 
         Assert.True(runner.HeldOnce);
-        Assert.Equal("架空の内容 A", File.ReadAllText(Path.Combine(r.FolderPath, "a.txt")));
-        Assert.Single(Directory.GetFileSystemEntries(dest));
+        Assert.Equal(Path.Combine(dest, "送付"), r.FolderPath);
+        Assert.Equal(3, r.FileCount);
+        Assert.Equal(["送付"], Directory.GetFileSystemEntries(dest).Select(Path.GetFileName));
     }
 
     [Fact]
-    public async Task Extract_FileHeldTooLong_KeepsWhatWasExtracted()
+    public async Task Extract_SingleRootFolder_FileHeldForGood_Succeeds()
+    {
+        using var dir = new TempDir();
+        var zip = await MakeSingleRootArchive(dir);
+        var dest = Dest(dir);
+        using var runner = new HoldingRunner(TestSupport.Runner(), HoldingRunner.FirstExtractedFile,
+            FileShare.Read, Timeout.InfiniteTimeSpan);
+        var job = new ExtractJob(runner) { MoveWait = TimeSpan.FromMilliseconds(600) };
+
+        var r = await job.RunAsync(zip, dest, JobFixture.Pw, null, default);
+
+        Assert.True(runner.HeldOnce);
+        Assert.Equal(Path.Combine(dest, "図面"), r.FolderPath);
+        Assert.True(File.Exists(Path.Combine(r.FolderPath, "d.txt")));
+    }
+
+    // Without the number the two would mix. The root folder keeps its own name inside: lifting it would need a move.
+    [Fact]
+    public async Task Extract_SingleRootFolder_ExistingFolder_GoesIntoANumberedFolder()
+    {
+        using var dir = new TempDir();
+        var zip = await MakeSingleRootArchive(dir);
+        var dest = Dest(dir);
+        Directory.CreateDirectory(Path.Combine(dest, "図面"));
+
+        var r = await Job().RunAsync(zip, dest, JobFixture.Pw, null, default);
+
+        Assert.Equal(Path.Combine(dest, "図面 (2)"), r.FolderPath);
+        Assert.Equal("架空の図面", File.ReadAllText(Path.Combine(r.FolderPath, "図面", "d.txt")));
+        Assert.Empty(Directory.GetFileSystemEntries(Path.Combine(dest, "図面")));
+    }
+
+    // The folder name comes from the archive's own list, so a hostile one must not become a path.
+    [Theory]
+    [InlineData("../a.txt")]
+    [InlineData("/a.txt")]
+    [InlineData("C:/a.txt")]
+    [InlineData("NUL/a.txt")]
+    [InlineData("図面./a.txt")]
+    public async Task Extract_UnsafeRootName_UsesTheArchiveName(string entry)
+    {
+        using var dir = new TempDir();
+        var zip = dir.File("evil.zip");
+        using (var za = ZipFile.Open(zip, ZipArchiveMode.Create))
+        using (var w = new StreamWriter(za.CreateEntry(entry).Open()))
+            w.Write("架空");
+        var dest = Dest(dir);
+
+        var r = await Job().RunAsync(zip, dest, "", null, default);
+
+        Assert.Equal(Path.Combine(dest, "evil"), r.FolderPath);
+        Assert.Equal(1, r.FileCount);
+        Assert.Equal(["evil"], Directory.GetFileSystemEntries(dest).Select(Path.GetFileName));
+        Assert.Equal(["dest", "evil.zip"], Directory.GetFileSystemEntries(dir.Path).Select(Path.GetFileName).Order());
+    }
+
+    // Windows drops a trailing space or dot from a folder name; 7-Zip must be sent to the folder that was really made.
+    [Theory]
+    [InlineData("送付 .zip", "送付")]
+    [InlineData("...zip", "archive")]
+    public async Task Extract_ArchiveNameEndsWithSpaceOrDot_StaysInsideDestination(string file, string folder)
+    {
+        using var dir = new TempDir();
+        var zip = dir.File(file);
+        File.Move(await MakeArchive(dir, ArchivePreset.ZipAes256, JobFixture.Pw), zip);
+        var dest = Dest(dir);
+
+        var r = await Job().RunAsync(zip, dest, JobFixture.Pw, null, default);
+
+        Assert.Equal(Path.Combine(dest, folder), r.FolderPath);
+        Assert.Equal(3, r.FileCount);
+        Assert.Equal([folder], Directory.GetFileSystemEntries(dest).Select(Path.GetFileName));
+    }
+
+    // Two archives with the same root folder, opened together: each must get a folder of its own.
+    [Fact]
+    public async Task Extract_SameNameAtTheSameTime_DoesNotMix()
     {
         using var dir = new TempDir();
         var zip = await MakeArchive(dir, ArchivePreset.ZipAes256, JobFixture.Pw);
-        var dest = dir.File("dest");
-        Directory.CreateDirectory(dest);
+        var dest = Dest(dir);
+
+        var all = await Task.WhenAll(Enumerable.Range(0, 6)
+            .Select(_ => Task.Run(() => Job().RunAsync(zip, dest, JobFixture.Pw, null, default))));
+
+        Assert.Equal(6, all.Select(r => r.FolderPath).Distinct().Count());
+        Assert.All(all, r => Assert.Equal(3, r.FileCount));
+        Assert.Equal(6, Directory.GetFileSystemEntries(dest).Length);
+    }
+
+    // A failed extraction that cannot be cleaned up leaves an incomplete folder under the real name: the user must be told.
+    [Fact]
+    public async Task Extract_Damaged_FileHeld_ReportsTheLeftFolder()
+    {
+        using var dir = new TempDir();
+        var zip = dir.File("damaged.zip");
+        using (var za = ZipFile.Open(zip, ZipArchiveMode.Create))
+            foreach (var n in new[] { "a.txt", "b.txt" })
+                using (var w = new StreamWriter(za.CreateEntry(n, CompressionLevel.NoCompression).Open()))
+                    w.Write("KAKUU-NAIYOU");
+        var bytes = File.ReadAllBytes(zip);
+        bytes[bytes.AsSpan().IndexOf("KAKUU"u8)] ^= 1;
+        File.WriteAllBytes(zip, bytes);
+        var dest = Dest(dir);
         using var runner = new HoldingRunner(TestSupport.Runner(), HoldingRunner.FirstExtractedFile,
-            FileShare.ReadWrite | FileShare.Delete, Timeout.InfiniteTimeSpan);
-        var job = new ExtractJob(runner) { MoveWait = TimeSpan.FromMilliseconds(600) };
+            FileShare.Read, Timeout.InfiniteTimeSpan);
+        var vm = new ExtractViewModel(new ExtractJob(runner), new FakeUi(), new FakeLog(), zip, dest);
 
-        var ex = await Assert.ThrowsAsync<UserFacingException>(() => job.RunAsync(zip, dest, JobFixture.Pw, null, default));
+        await vm.StartAsync();
 
-        var kept = Assert.Single(Directory.GetFileSystemEntries(dest));
-        Assert.Contains("移せませんでした", ex.Message);
-        Assert.Contains(kept, ex.Message);
-        Assert.Equal("架空の内容 A", File.ReadAllText(Path.Combine(kept, "a.txt")));
+        Assert.Equal(ExtractStage.Failed, vm.Stage);
+        Assert.Contains(Path.Combine(dest, "damaged"), vm.ErrorMessage);
+    }
+
+    static async Task<string> MakeSingleRootArchive(TempDir dir)
+    {
+        var src = dir.File("src");
+        Directory.CreateDirectory(Path.Combine(src, "図面"));
+        File.WriteAllText(Path.Combine(src, "図面", "d.txt"), "架空の図面");
+        return await Wrap(dir, [Path.Combine(src, "図面")], "送付");
     }
 
     [Fact]
